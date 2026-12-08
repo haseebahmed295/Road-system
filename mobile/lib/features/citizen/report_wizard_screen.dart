@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../../app/theme.dart';
+import '../map/osm_map_widget.dart';
 import 'citizen_data.dart';
 
 class ReportWizardScreen extends StatefulWidget {
@@ -16,9 +18,13 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
   int _step = 0;
   String? _area;
   String? _road;
+  String _category = 'Pothole';
   String _severity = 'Medium';
   bool _photoAdded = false;
-  bool _pinPlaced = false;
+  LatLng? _selectedLatLng;
+
+  LatLng get _focusCenter =>
+      _area != null ? (islamabadAreaCenters[_area] ?? kIslamabadCenter) : kIslamabadCenter;
 
   @override
   void dispose() {
@@ -96,25 +102,29 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
               _area == null ? null : (value) => setState(() => _road = value),
         ),
         const SizedBox(height: 19),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('Pin the location',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w800)),
+        Row(children: [
+          Expanded(
+            child: Text('Pin the location',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800)),
+          ),
           TextButton.icon(
-              onPressed: () => setState(() => _pinPlaced = !_pinPlaced),
+              onPressed: () => setState(() => _selectedLatLng = _focusCenter),
               icon: const Icon(Icons.my_location, size: 18),
-              label: const Text('Use current area'))
+              label: const Text('Use area center'))
         ]),
-        _InteractiveMap(
-            pinPlaced: _pinPlaced,
-            onTap: () => setState(() => _pinPlaced = true)),
+        OsmPinPickerMap(
+            selectedLocation: _selectedLatLng,
+            focusCenter: _focusCenter,
+            onLocationSelected: (coords) =>
+                setState(() => _selectedLatLng = coords)),
         const SizedBox(height: 8),
         Text(
-            _pinPlaced
-                ? 'Tap the map to adjust the pin.'
-                : 'Tap the map to place a location pin.',
+            _selectedLatLng != null
+                ? 'Pinned at ${_selectedLatLng!.latitude.toStringAsFixed(5)}, ${_selectedLatLng!.longitude.toStringAsFixed(5)}. Tap map to adjust.'
+                : 'Tap anywhere on the OpenStreetMap view to place a location pin.',
             style: Theme.of(context).textTheme.bodySmall),
       ]);
 
@@ -131,6 +141,20 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
             validator: (value) => (value == null || value.trim().length < 10)
                 ? 'Add a short description (at least 10 characters)'
                 : null),
+        const SizedBox(height: 17),
+        Text('Category',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final cat in ['Pothole', 'Crack', 'Broken Edge', 'Flooding', 'Signage'])
+            ChoiceChip(
+                label: Text(cat),
+                selected: _category == cat,
+                onSelected: (_) => setState(() => _category = cat))
+        ]),
         const SizedBox(height: 17),
         Text('How serious is it?',
             style: Theme.of(context)
@@ -203,7 +227,7 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
       ]);
 
   void _next() {
-    if (_step == 0 && !_pinPlaced) {
+    if (_step == 0 && _selectedLatLng == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Tap the map to place the report location.')));
       return;
@@ -268,7 +292,10 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
         severity: _severity,
         status: 'Submitted',
         date: DateTime.now(),
-        description: _description.text.trim());
+        description: _description.text.trim(),
+        category: _category,
+        latitude: _selectedLatLng?.latitude,
+        longitude: _selectedLatLng?.longitude);
     CitizenReport.samples.insert(0, report);
     Navigator.of(context).pop(report);
   }
@@ -343,92 +370,6 @@ class _WizardActions extends StatelessWidget {
                 label == 'Submit report' ? Icons.check : Icons.arrow_forward),
             label: Text(label))
       ]));
-}
-
-class _InteractiveMap extends StatelessWidget {
-  const _InteractiveMap({required this.pinPlaced, required this.onTap});
-  final bool pinPlaced;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Material(
-          color: const Color(0xFFE3E0D6),
-          child: InkWell(
-              onTap: onTap,
-              child: SizedBox(
-                  height: 215,
-                  child: Stack(fit: StackFit.expand, children: [
-                    CustomPaint(painter: _RoadPainter()),
-                    if (pinPlaced)
-                      const Align(
-                          alignment: Alignment(0.2, -0.1),
-                          child: Icon(Icons.location_pin,
-                              color: AppTheme.graphite, size: 48)),
-                    const Positioned(top: 10, left: 10, child: _MapLabel()),
-                    Positioned(
-                        right: 10,
-                        bottom: 10,
-                        child: IconButton.filled(
-                            onPressed: onTap,
-                            style: IconButton.styleFrom(
-                                backgroundColor: AppTheme.lime,
-                                foregroundColor: AppTheme.graphite),
-                            icon: const Icon(Icons.my_location)))
-                  ])))));
-}
-
-class _MapLabel extends StatelessWidget {
-  const _MapLabel();
-  @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-          color: AppTheme.stone, borderRadius: BorderRadius.circular(9)),
-      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.map_outlined, size: 16),
-        SizedBox(width: 5),
-        Text('Map preview', style: TextStyle(fontWeight: FontWeight.w700))
-      ]));
-}
-
-class _RoadPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawColor(const Color(0xFFE8E5DA), BlendMode.src);
-    final blocks = Paint()..color = const Color(0xFFD7DDC8);
-    for (var row = 0; row < 3; row++) {
-      for (var col = 0; col < 5; col++) {
-        canvas.drawRRect(
-            RRect.fromRectAndRadius(
-                Rect.fromLTWH(
-                    col * size.width / 5 + 5,
-                    row * size.height / 3 + 7,
-                    size.width / 5 - 12,
-                    size.height / 3 - 14),
-                const Radius.circular(5)),
-            blocks);
-      }
-    }
-    final road = Paint()
-      ..color = const Color(0xFFF9F8F4)
-      ..strokeWidth = 14
-      ..style = PaintingStyle.stroke;
-    final path = Path()
-      ..moveTo(-8, size.height * .72)
-      ..lineTo(size.width * .34, size.height * .57)
-      ..lineTo(size.width * .62, size.height * .62)
-      ..lineTo(size.width + 8, size.height * .27);
-    canvas.drawPath(path, road);
-    final cross = Paint()
-      ..color = const Color(0xFFF9F8F4)
-      ..strokeWidth = 10;
-    canvas.drawLine(Offset(size.width * .7, 0),
-        Offset(size.width * .48, size.height), cross);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _PhotoPicker extends StatelessWidget {

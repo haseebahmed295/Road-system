@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rdrps_mobile/app/app.dart';
 
 void main() {
-  testWidgets('shows the citizen dashboard and report action', (tester) async {
+  testWidgets('shows citizen home and 5-option floating nav bar',
+      (tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -12,13 +13,26 @@ void main() {
     await tester.pumpWidget(const RdrpsApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Good morning, Ammar'), findsOneWidget);
-    expect(find.text('Your activity'), findsOneWidget);
+    expect(find.text('Recent Issues'), findsOneWidget);
     expect(find.text('Report road damage'), findsOneWidget);
-    expect(find.text('My reports'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Map'), findsOneWidget);
+    expect(find.text('Community'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+    expect(find.byIcon(Icons.add), findsOneWidget);
+
+    await tester.tap(find.text('Community'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fix Together'), findsOneWidget);
+    expect(find.text('Top Contributors'), findsOneWidget);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Reports'), findsOneWidget);
   });
 
-  testWidgets('report wizard opens and shows its first step', (tester) async {
+  testWidgets('plus button opens report wizard and shows map step',
+      (tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -26,7 +40,7 @@ void main() {
 
     await tester.pumpWidget(const RdrpsApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Report road damage'));
+    await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
 
     expect(find.text('Where is the damage?'), findsOneWidget);
@@ -36,7 +50,7 @@ void main() {
   });
 
   testWidgets('role navigation opens operations dashboards', (tester) async {
-    tester.view.physicalSize = const Size(900, 1000);
+    tester.view.physicalSize = const Size(1100, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
