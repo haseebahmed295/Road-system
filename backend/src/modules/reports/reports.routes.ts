@@ -20,6 +20,15 @@ import { assertValidStatusTransition } from './state-machine.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const safeReportPhotoPath = z
+  .string()
+  .min(1)
+  .max(500)
+  .refine(
+    (p) => p.startsWith('reports/') && !p.includes('..') && !p.startsWith('/'),
+    'Photo path must be a valid reports/ storage path'
+  );
+
 const createReportSchema = z
   .object({
     area_id: z.string().uuid(),
@@ -30,7 +39,7 @@ const createReportSchema = z
     latitude: z.number().min(-90).max(90).optional(),
     longitude: z.number().min(-180).max(180).optional(),
     safety_risk_level: z.number().int().min(1).max(5).default(2),
-    photo_paths: z.array(z.string().min(1).max(500)).max(5).optional(),
+    photo_paths: z.array(safeReportPhotoPath).max(5).optional(),
   })
   .refine(
     (data) =>
@@ -419,6 +428,10 @@ export async function reportsRoutes(app: FastifyInstance): Promise<void> {
       conditions.push(`r.reporter_id = $${idx++}`);
       params.push(request.user!.id);
     }
+    if (request.user!.role === 'citizen') {
+      conditions.push(`(r.status <> 'rejected_duplicate' OR r.reporter_id = $${idx++})`);
+      params.push(request.user!.id);
+    }
     if (query.search) {
       conditions.push(`(r.report_code ILIKE $${idx} OR r.road_name ILIKE $${idx})`);
       params.push(`%${query.search}%`);
@@ -545,6 +558,15 @@ export async function reportsRoutes(app: FastifyInstance): Promise<void> {
       throw new NotFoundError('Report not found');
     }
 
+    const user = request.user!;
+    if (
+      user.role === 'citizen' &&
+      report.status === 'rejected_duplicate' &&
+      report.reporter_id !== user.id
+    ) {
+      throw new NotFoundError('Report not found');
+    }
+
     const effectiveSeverity = report.verified_severity ?? report.reporter_severity;
     const priorityBreakdown = calculatePriority({
       severity: effectiveSeverity,
@@ -613,7 +635,7 @@ export async function reportsRoutes(app: FastifyInstance): Promise<void> {
     return reply.status(200).send({
       report,
       priority_breakdown: priorityBreakdown,
-      assignment: assignmentRes.rows[0] ?? null,
+      assignment: user.role === 'citizen' ? null : (assignmentRes.rows[0] ?? null),
       photos,
       status_history: historyRes.rows,
     });
@@ -705,7 +727,7 @@ export async function reportsRoutes(app: FastifyInstance): Promise<void> {
               throw new ValidationError('A report cannot be a duplicate of itself');
             }
             const dupCheck = await client.query(
-              'UPDATE public.road_reports SET confirmation_count = confirmation_count + 1 WHERE id = $1 RETURNING id',
+              'UPDATE public.road_reports SET confirmation_count = confirmation_count + 1, updated_at = NOW() WHERE id = $1 RETURNING id',
               [body.duplicate_of_id]
             );
             if (dupCheck.rows.length === 0) {

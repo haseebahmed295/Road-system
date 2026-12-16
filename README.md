@@ -1,9 +1,17 @@
-# Road Damage Reporting and Repair Prioritization System (RDRPS)
+<p align="center">
+  <img src="assets/branding/rdrps_hero.png" alt="RaastaCare Islamabad — Road Damage Reporting and Repair Prioritization System" width="100%" />
+</p>
+
+<p align="center">
+  <img src="assets/branding/rdrps_logo.png" alt="RaastaCare Brand Icon" width="84" />
+</p>
+
+# RaastaCare — Road Damage Reporting & Repair Prioritization System
 
 **Institution**: Military College of Signals (MCS), National University of Sciences & Technology (NUST)  
 **Course**: Software Construction (PBL) — Submitted to **Lec Fawad Khan**
 
-A centralized, map-enabled Road Damage Reporting and Repair Prioritization System (RDRPS) for collecting road defect reports, calculating transparent risk-based priority scores, dispatching repair teams, tracking repair progress, and generating area-wise maintenance reports.
+**RaastaCare** is a centralized, map-enabled Road Damage Reporting and Repair Prioritization System for collecting road defect reports, calculating transparent risk-based priority scores, dispatching repair teams, tracking repair progress, and generating area-wise maintenance reports.
 
 ## Technology Stack (Finalized)
 
@@ -46,3 +54,6 @@ A centralized, map-enabled Road Damage Reporting and Repair Prioritization Syste
 
 ### 4. Team Collaboration & Git Workflow
 - [Team Collaboration Plan & Git Guide](docs/team-workflow.md) — Parallel tracks for all 5 members, branch naming, PR/rebase workflow, and conflict prevention.
+
+### 5. Presentation Deck (Slidev + MCP)
+- [Slidev Presentation Deck](presentation/slides.md) : 16-slide 3D interactive engineering presentation across all 5 team members (10 to 12 minutes). Run `cd presentation && npm run dev` for `http://localhost:3030/`, Presenter Mode (`/presenter/`), and MCP (`/__mcp`).

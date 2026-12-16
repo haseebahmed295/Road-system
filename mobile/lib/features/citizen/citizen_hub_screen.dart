@@ -46,6 +46,7 @@ class _CitizenHubScreenState extends State<CitizenHubScreen> {
           onNewReport: _newReport,
           onSeeAll: _openAllReports,
           onOpenReport: _openReportDetails,
+          onOpenProfile: () => setState(() => _tab = 3),
         ),
       1 => OsmReportsOverviewMap(
           reports: CitizenReport.samples,
@@ -323,6 +324,7 @@ class _HomeFeed extends StatelessWidget {
     required this.onNewReport,
     required this.onSeeAll,
     required this.onOpenReport,
+    required this.onOpenProfile,
   });
 
   final bool showTip;
@@ -330,6 +332,7 @@ class _HomeFeed extends StatelessWidget {
   final VoidCallback onNewReport;
   final VoidCallback onSeeAll;
   final ValueChanged<CitizenReport> onOpenReport;
+  final VoidCallback onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -337,78 +340,146 @@ class _HomeFeed extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 108),
       children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF212622), Color(0xFF39423B)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        SizedBox(
+          height: 300,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'RDRPS Islamabad',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .15),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      RdrpsLiveService.isLiveConnected ? 'LIVE DB' : 'CITIZEN',
-                      style: const TextStyle(
-                        color: AppTheme.lime,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ),
-                ],
+              Image.asset(
+                'assets/branding/rdrps_hero.png',
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
               ),
-              const SizedBox(height: 18),
-              const Text(
-                'Safer roads start with your report.',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.52),
+                      Colors.black.withValues(alpha: 0.12),
+                      Colors.black.withValues(alpha: 0.72),
+                    ],
+                    stops: const [0.0, 0.45, 1.0],
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: onNewReport,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFF2B705),
-                    foregroundColor: AppTheme.graphite,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _HeroCircleButton(
+                          icon: Icons.person_outline_rounded,
+                          tooltip: 'Profile',
+                          onTap: onOpenProfile,
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(7),
+                                  child: Image.asset(
+                                    'assets/branding/rdrps_logo.png',
+                                    width: 24,
+                                    height: 24,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                const Text(
+                                  'RaastaCare',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.4,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black54,
+                                        blurRadius: 8,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Container(
+                              width: 68,
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF2B705),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ],
+                        ),
+                        _HeroCircleButton(
+                          icon: Icons.notifications_none_rounded,
+                          tooltip: RdrpsLiveService.isLiveConnected
+                              ? 'Live DB Connected'
+                              : 'All Reports',
+                          showDot: RdrpsLiveService.isLiveConnected,
+                          onTap: onSeeAll,
+                        ),
+                      ],
                     ),
-                  ),
-                  child: const Text(
-                    'Report road damage',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
+                    const Spacer(),
+                    const Text.rich(
+                      TextSpan(
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black54,
+                              blurRadius: 10,
+                            ),
+                          ],
+                        ),
+                        children: [
+                          TextSpan(
+                            text: 'Safer roads ',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          TextSpan(
+                            text: 'start here.',
+                            style: TextStyle(color: Color(0xFFF2B705)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: onNewReport,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFF2B705),
+                          foregroundColor: AppTheme.graphite,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                        ),
+                        child: const Text(
+                          'Report road damage',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -542,6 +613,65 @@ class _HomeFeed extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _HeroCircleButton extends StatelessWidget {
+  const _HeroCircleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.showDot = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool showDot;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.36),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.35),
+                width: 1,
+              ),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(icon, color: Colors.white, size: 20),
+                if (showDot)
+                  Positioned(
+                    top: 9,
+                    right: 9,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.lime,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

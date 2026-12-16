@@ -9,17 +9,27 @@ import '../../features/citizen/citizen_data.dart';
 class RdrpsLiveService {
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://cbcfzgniymtdtqsszhmr.supabase.co',
+    defaultValue: '',
   );
 
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue: 'sb_publishable_TJ-VkvcmNVAYI2k0XDtQbw_IxdiL0rq',
+    defaultValue: '',
   );
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://localhost:3000/api/v1',
+  );
+
+  static const String demoEmail = String.fromEnvironment(
+    'DEMO_EMAIL',
+    defaultValue: '',
+  );
+
+  static const String demoPassword = String.fromEnvironment(
+    'DEMO_PASSWORD',
+    defaultValue: '',
   );
 
   static String? _cachedToken;
@@ -28,13 +38,17 @@ class RdrpsLiveService {
   static bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
+  static bool get hasDemoCredentials =>
+      demoEmail.isNotEmpty && demoPassword.isNotEmpty;
+
   static bool get _isWidgetTest =>
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
-  /// Signs in the demo citizen account against Supabase Auth to obtain a JWT.
+  /// Signs in the demo citizen account against Supabase Auth to obtain a JWT
+  /// when DEMO_EMAIL and DEMO_PASSWORD are supplied via --dart-define.
   static Future<String?> ensureDemoSession() async {
     if (_cachedToken != null) return _cachedToken;
-    if (!hasSupabaseConfig || _isWidgetTest) return null;
+    if (!hasSupabaseConfig || !hasDemoCredentials || _isWidgetTest) return null;
 
     try {
       final res = await http
@@ -45,8 +59,8 @@ class RdrpsLiveService {
               'Content-Type': 'application/json',
             },
             body: jsonEncode({
-              'email': 'citizen@rdrps.pk',
-              'password': 'RdrpsDemo123!',
+              'email': demoEmail,
+              'password': demoPassword,
             }),
           )
           .timeout(const Duration(seconds: 5));

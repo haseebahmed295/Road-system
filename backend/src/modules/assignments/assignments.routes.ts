@@ -30,10 +30,19 @@ const listAssignmentsQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+const safeProofPhotoPath = z
+  .string()
+  .min(1)
+  .max(500)
+  .refine(
+    (p) => p.startsWith('work-orders/') && !p.includes('..') && !p.startsWith('/'),
+    'Proof photo path must be a valid work-orders/ storage path'
+  );
+
 const updateAssignmentStatusSchema = z.object({
   status: z.enum(['in_progress', 'completed']),
   completion_notes: z.string().trim().max(1000).optional(),
-  proof_photo_paths: z.array(z.string().min(1).max(500)).max(5).optional(),
+  proof_photo_paths: z.array(safeProofPhotoPath).max(5).optional(),
 });
 
 export async function assignmentsRoutes(app: FastifyInstance): Promise<void> {

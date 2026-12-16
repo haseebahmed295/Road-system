@@ -9,16 +9,14 @@ flowchart TB
     subgraph Client["Flutter Application (Mobile & Web)"]
         UI["Role-Based UI (Citizen, Admin, Supervisor, Repair Team, Planner)"]
         MapSDK["MapLibre SDK"]
-        LocalQueue["Local Offline Draft Queue (Drift)"]
     end
 
-    subgraph ExternalMaps["Map & Geo Services"]
-        OSM["OpenStreetMap Tile / Vector Server"]
-        Nominatim["OSM Nominatim / Reverse Geocoding"]
+    subgraph ExternalMaps["Map Services"]
+        OSM["OpenStreetMap / OpenFreeMap Vector Tiles"]
     end
 
     subgraph Backend["TypeScript Backend (Node.js)"]
-        API["REST API (Fastify / Express + Zod)"]
+        API["REST API (Fastify + Zod)"]
         Priority["Risk-Based Priority Scoring Engine"]
         Workflow["Assignment & Status State Machine"]
         GeoService["PostGIS Query & Area Aggregation"]
@@ -31,13 +29,11 @@ flowchart TB
     end
 
     UI --> MapSDK
-    UI --> LocalQueue
     MapSDK -->|Fetch OSM Tiles| OSM
     UI -->|Authenticate| Auth
     UI -->|Signed Photo Upload / Read| Storage
     UI -->|HTTPS JSON + Bearer JWT| API
     API -->|Verify JWT| Auth
-    API -->|Road Context| Nominatim
     API --> Priority
     API --> Workflow
     API --> GeoService
@@ -92,13 +88,12 @@ sequenceDiagram
 3. **Database Protection**: PostgreSQL Row-Level Security (RLS) restricts direct read access, while all state transitions, priority calculations, and assignments flow through the TypeScript API.
 
 ## 4. Risk-Based Repair Prioritization Overview
-To help authorities address urgent defects first despite limited budgets and teams, RDRPS computes a transparent **Priority Score (0–100)** from configurable risk weights:
-- **Defect Severity** (reported & admin-verified: `Low`, `Medium`, `High`, `Critical`)
-- **Road / Traffic Importance** (highway, arterial, collector, or local/residential weight from `areas` / `road_segments`)
-- **Safety Risk Factor** (e.g., hazard near schools/hospitals, flooding, or high pedestrian/cyclist exposure)
-- **Age / Confirmation Boost** (duplicate confirmations or overdue days)
+To help authorities address urgent defects first despite limited budgets and teams, RDRPS computes a transparent **Priority Score (0–100)** using the weighted formula `0.45 × Severity + 0.30 × Traffic + 0.25 × Safety`:
+- **Defect Severity (`45%`)** — reported & admin-verified (`low` = 25, `medium` = 50, `high` = 75, `critical` = 100)
+- **Road / Traffic Importance (`30%`)** — 1–5 tier from `areas.traffic_importance` normalized to 20–100
+- **Safety Risk Factor (`25%`)** — 1–5 tier from `road_reports.safety_risk_level` normalized to 20–100
 
-The resulting score maps to four priority tiers: **Critical** (`80–100`), **High** (`60–79`), **Medium** (`35–59`), and **Low** (`0–34`).
+The resulting score maps to four priority tiers: **Critical** (`80–100`), **High** (`60–79`), **Medium** (`35–59`), and **Low** (`0–34`). Duplicate confirmations are tracked via `confirmation_count` for triage visibility (planned for future priority-boost weighting alongside offline Drift draft queuing and Nominatim reverse geocoding).
 
 ## 5. Key Architectural Decisions
 - **Manual + Map Hybrid Location**: Supports both MapLibre GPS pinning and manual road/area entry so the prototype works reliably even without live sensor hardware or perfect GPS fixes.

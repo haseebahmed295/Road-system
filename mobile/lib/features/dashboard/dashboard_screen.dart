@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme.dart';
 import 'role_dashboard.dart';
 import '../citizen/citizen_hub_screen.dart';
 import '../operations/operations_workspace.dart';
@@ -48,22 +47,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final compact = MediaQuery.sizeOf(context).width < 760;
     final role = _roles[_selectedRole];
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('RDRPS'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Center(
-              child: Text('MOCK DATA PREVIEW',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppTheme.lime,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                      )),
-            ),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: Row(
           children: [

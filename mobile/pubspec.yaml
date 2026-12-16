@@ -19,3 +19,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/branding/rdrps_hero.png
+    - assets/branding/rdrps_logo.png

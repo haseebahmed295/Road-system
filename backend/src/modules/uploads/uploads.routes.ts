@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authenticate } from '../../middleware/auth.js';
+import { ForbiddenError } from '../../utils/errors.js';
 import {
   ALLOWED_MIME_TYPES,
   createSignedUpload,
@@ -26,6 +27,15 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const body = signUploadSchema.parse(request.body);
+      const role = request.user!.role;
+
+      if (body.purpose === 'repair_proof' && !['crew', 'supervisor', 'admin'].includes(role)) {
+        throw new ForbiddenError('Only repair crews, supervisors, or admins may upload repair proof photos');
+      }
+      if (body.purpose === 'inspection' && !['admin', 'supervisor', 'planner'].includes(role)) {
+        throw new ForbiddenError('Only staff roles may upload inspection photos');
+      }
+
       const signed = await createSignedUpload(body, request.accessToken);
       return reply.status(201).send(signed);
     }

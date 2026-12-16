@@ -118,7 +118,9 @@ export async function authenticate(
     return;
   }
 
-  const fallbackRole = payload.app_metadata?.role ?? payload.user_metadata?.role;
+  // Never trust user-editable user_metadata for role assignment.
+  // Only app_metadata (admin-controlled) is accepted as a fallback when no profile row exists.
+  const fallbackRole = payload.app_metadata?.role;
   request.user = {
     id: userId,
     email: payload.email,

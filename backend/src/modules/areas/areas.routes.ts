@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { pool } from '../../config/db.js';
+import { pool, withTransaction } from '../../config/db.js';
 import { authenticate } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/requireRole.js';
+import type { Severity } from '../../types/domain.js';
 import { ConflictError, NotFoundError } from '../../utils/errors.js';
+import { calculatePriority } from '../prioritization/priority.service.js';
 
 const createAreaSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -85,19 +87,60 @@ export async function areasRoutes(app: FastifyInstance): Promise<void> {
       }
 
       values.push(id);
-      const { rows } = await pool.query(
-        `UPDATE public.areas
-         SET ${fields.join(', ')}
-         WHERE id = $${idx}
-         RETURNING id, name, zone_code, traffic_importance, created_at`,
-        values
-      );
+      const updatedArea = await withTransaction(async (client) => {
+        const { rows } = await client.query<{
+          id: string;
+          name: string;
+          zone_code: string;
+          traffic_importance: number;
+          created_at: string;
+        }>(
+          `UPDATE public.areas
+           SET ${fields.join(', ')}
+           WHERE id = $${idx}
+           RETURNING id, name, zone_code, traffic_importance, created_at`,
+          values
+        );
 
-      if (rows.length === 0) {
-        throw new NotFoundError('Area not found');
-      }
+        const area = rows[0];
+        if (!area) {
+          throw new NotFoundError('Area not found');
+        }
 
-      return reply.status(200).send(rows[0]);
+        // Recalculate stored priority scores on open reports when traffic_importance changes
+        if (body.traffic_importance !== undefined) {
+          const openReports = await client.query<{
+            id: string;
+            effective_severity: Severity;
+            safety_risk_level: number;
+          }>(
+            `SELECT id, COALESCE(verified_severity, reporter_severity) AS effective_severity, safety_risk_level
+             FROM public.road_reports
+             WHERE area_id = $1
+               AND status NOT IN ('completed', 'rejected_duplicate')
+             FOR UPDATE`,
+            [id]
+          );
+
+          for (const rep of openReports.rows) {
+            const p = calculatePriority({
+              severity: rep.effective_severity,
+              trafficImportance: area.traffic_importance,
+              safetyRiskLevel: rep.safety_risk_level,
+            });
+            await client.query(
+              `UPDATE public.road_reports
+               SET priority_score = $1, priority_level = $2, updated_at = NOW()
+               WHERE id = $3`,
+              [p.total_score, p.priority_level, rep.id]
+            );
+          }
+        }
+
+        return area;
+      });
+
+      return reply.status(200).send(updatedArea);
     }
   );
 

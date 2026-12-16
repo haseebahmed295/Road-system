@@ -20,9 +20,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(helmet);
+  const isWildcardCors = env.CORS_ORIGIN === '*';
   await app.register(cors, {
-    origin: env.CORS_ORIGIN === '*' ? true : env.CORS_ORIGIN.split(',').map((o) => o.trim()),
-    credentials: true,
+    origin: isWildcardCors ? '*' : env.CORS_ORIGIN.split(',').map((o) => o.trim()),
+    credentials: !isWildcardCors,
   });
 
   app.setErrorHandler(errorHandler);

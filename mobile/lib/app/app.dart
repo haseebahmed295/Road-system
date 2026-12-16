@@ -9,7 +9,7 @@ class RdrpsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'RDRPS',
+      title: 'RaastaCare',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: const DashboardScreen(),
