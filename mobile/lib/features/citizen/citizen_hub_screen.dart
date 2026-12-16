@@ -11,7 +11,16 @@ import 'report_details_screen.dart';
 import 'report_wizard_screen.dart';
 
 class CitizenHubScreen extends StatefulWidget {
-  const CitizenHubScreen({super.key});
+  const CitizenHubScreen({
+    super.key,
+    this.workspaceNames = const [],
+    this.onSelectWorkspace,
+    this.onSignOut,
+  });
+
+  final List<String> workspaceNames;
+  final ValueChanged<String>? onSelectWorkspace;
+  final VoidCallback? onSignOut;
 
   @override
   State<CitizenHubScreen> createState() => _CitizenHubScreenState();
@@ -53,7 +62,12 @@ class _CitizenHubScreenState extends State<CitizenHubScreen> {
           onReportTap: _showReportPreview,
         ),
       2 => const CommunityScreen(),
-      _ => ProfileScreen(onReportChanged: () => setState(() {})),
+      _ => ProfileScreen(
+          onReportChanged: () => setState(() {}),
+          workspaceNames: widget.workspaceNames,
+          onSelectWorkspace: widget.onSelectWorkspace,
+          onSignOut: widget.onSignOut,
+        ),
     };
 
     return Scaffold(

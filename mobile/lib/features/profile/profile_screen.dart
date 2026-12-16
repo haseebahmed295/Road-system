@@ -5,9 +5,18 @@ import '../citizen/citizen_data.dart';
 import '../citizen/report_details_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.onReportChanged});
+  const ProfileScreen({
+    super.key,
+    required this.onReportChanged,
+    this.workspaceNames = const [],
+    this.onSelectWorkspace,
+    this.onSignOut,
+  });
 
   final VoidCallback onReportChanged;
+  final List<String> workspaceNames;
+  final ValueChanged<String>? onSelectWorkspace;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -84,9 +93,58 @@ class ProfileScreen extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (onSignOut != null)
+                          IconButton(
+                            tooltip: 'Sign out',
+                            icon: const Icon(Icons.logout, color: Colors.white),
+                            onPressed: onSignOut,
+                          ),
                       ],
                     ),
                   ),
+                  if (workspaceNames.isNotEmpty && onSelectWorkspace != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Staff Workspaces',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final name in workspaceNames)
+                                    ActionChip(
+                                      avatar: Icon(
+                                        name == 'Admin'
+                                            ? Icons.fact_check_outlined
+                                            : name == 'Supervisor'
+                                                ? Icons.assignment_ind_outlined
+                                                : name == 'Repair Team'
+                                                    ? Icons.construction_outlined
+                                                    : Icons.insights_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Text(name),
+                                      onPressed: () => onSelectWorkspace!(name),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                     child: Row(
@@ -199,18 +257,6 @@ class _MyReportsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 108),
       children: [
-        Card(
-          color: Colors.white,
-          child: const ListTile(
-            leading: Icon(Icons.local_fire_department,
-                color: Color(0xFFE65100), size: 28),
-            title: Text('Keep your streak going',
-                style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text(
-                'Report a road issue or confirm a repair to build your streak.'),
-          ),
-        ),
-        const SizedBox(height: 12),
         for (final report in reports) ...[
           Card(
             color: Colors.white,

@@ -58,21 +58,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   List<_RoleDef> get _visibleRoles {
     final session = widget.session;
-    if (session == null || session.isDemo || session.role == 'admin') {
+    // Show all workspaces only in Demo Mode / tests.
+    if (session == null || session.isDemo) {
       return _allRoles;
     }
-    return switch (session.role) {
-      'supervisor' => _allRoles
-          .where((r) => {'citizen', 'supervisor', 'crew', 'planner'}.contains(r.key))
-          .toList(),
-      'crew' => _allRoles
-          .where((r) => {'citizen', 'crew'}.contains(r.key))
-          .toList(),
-      'planner' => _allRoles
-          .where((r) => {'citizen', 'planner'}.contains(r.key))
-          .toList(),
-      _ => _allRoles.where((r) => r.key == 'citizen').toList(),
-    };
+    // Authenticated users see only their own respective role workspace.
+    final match = _allRoles.where((r) => r.key == session.role).toList();
+    return match.isNotEmpty ? match : [_allRoles.first];
   }
 
   @override
@@ -135,7 +127,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             Expanded(
               child: role.key == 'citizen'
-                  ? const CitizenHubScreen()
+                  ? CitizenHubScreen(
+                      workspaceNames: showSwitcher
+                          ? roles
+                              .where((r) => r.key != 'citizen')
+                              .map((r) => r.name)
+                              .toList()
+                          : const [],
+                      onSelectWorkspace: (name) {
+                        final idx = roles.indexWhere((r) => r.name == name);
+                        if (idx >= 0) {
+                          setState(() => _selectedRole = idx);
+                        }
+                      },
+                      onSignOut: widget.onSignOut,
+                    )
                   : OperationsWorkspace(role: role.name),
             ),
           ],

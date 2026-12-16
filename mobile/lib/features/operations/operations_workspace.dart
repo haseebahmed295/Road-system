@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../../app/theme.dart';
+import '../citizen/citizen_data.dart';
+import '../map/osm_map_widget.dart';
 import 'operations_data.dart';
 
 class OperationsWorkspace extends StatefulWidget {
@@ -98,44 +101,428 @@ class _StatsRow extends StatelessWidget {
       });
 }
 
-class _AdminWorkspace extends StatelessWidget {
+class _AdminWorkspace extends StatefulWidget {
   const _AdminWorkspace({super.key, required this.refresh});
   final VoidCallback refresh;
+
+  @override
+  State<_AdminWorkspace> createState() => _AdminWorkspaceState();
+}
+
+class _AdminWorkspaceState extends State<_AdminWorkspace> {
+  int _section = 0;
+
   @override
   Widget build(BuildContext context) {
     final pending = RoadWorkItem.items
         .where((item) => item.status == 'Pending Review')
         .toList();
+    final verifiedCount = RoadWorkItem.items
+        .where((i) =>
+            i.status == 'Verified' ||
+            i.status == 'Assigned' ||
+            i.status == 'In Progress' ||
+            i.status == 'Completed')
+        .length;
+
     return _WorkspaceFrame(
-        title: 'Verification queue',
-        subtitle: 'Review incoming road reports and confirm the details.',
-        children: [
-          _StatsRow(values: [
-            (
-              label: 'Awaiting review',
-              value: '${pending.length}',
-              icon: Icons.rate_review_outlined
+      title: 'Verification queue',
+      subtitle:
+          'Manage incoming reports, user roles, municipal areas, and repair teams.',
+      children: [
+        _StatsRow(values: [
+          (
+            label: 'Awaiting review',
+            value: '${pending.length}',
+            icon: Icons.rate_review_outlined
+          ),
+          (
+            label: 'Verified reports',
+            value: '$verifiedCount',
+            icon: Icons.verified_outlined
+          ),
+          (
+            label: 'Users',
+            value: '${AdminUserAccount.users.length}',
+            icon: Icons.people_outline
+          ),
+          (
+            label: 'Active teams',
+            value:
+                '${RepairTeamRecord.records.where((t) => t.isActive).length}',
+            icon: Icons.construction_outlined
+          ),
+        ]),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Verification Queue'),
+              selected: _section == 0,
+              onSelected: (_) => setState(() => _section = 0),
             ),
-            (
-              label: 'Verified today',
-              value:
-                  '${RoadWorkItem.items.where((i) => i.status == 'Verified' || i.status == 'Assigned' || i.status == 'In Progress' || i.status == 'Completed').length}',
-              icon: Icons.verified_outlined
+            ChoiceChip(
+              label: const Text('Users & Roles'),
+              selected: _section == 1,
+              onSelected: (_) => setState(() => _section = 1),
             ),
-            (
-              label: 'High risk',
-              value: '${pending.where((i) => i.safetyRisk >= 4).length}',
-              icon: Icons.warning_amber_outlined
-            )
-          ]),
-          const SizedBox(height: 22),
+            ChoiceChip(
+              label: const Text('Areas & Weights'),
+              selected: _section == 2,
+              onSelected: (_) => setState(() => _section = 2),
+            ),
+            ChoiceChip(
+              label: const Text('Repair Teams'),
+              selected: _section == 3,
+              onSelected: (_) => setState(() => _section = 3),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        if (_section == 0) ...[
           for (final item in pending)
-            _AdminReportCard(item: item, onChanged: refresh),
+            _AdminReportCard(item: item, onChanged: widget.refresh),
           if (pending.isEmpty)
             const _EmptyMessage(
-                icon: Icons.task_alt,
-                text: 'All caught up. No reports need review.'),
-        ]);
+              icon: Icons.task_alt,
+              text: 'All caught up. No reports need review.',
+            ),
+        ] else if (_section == 1) ...[
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: () => _showInviteUserDialog(context),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('Add / Invite Staff'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final user in AdminUserAccount.users)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.fullName,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          user.email,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        DropdownButton<String>(
+                          value: user.role,
+                          items: [
+                            for (final r in AdminUserAccount.availableRoles)
+                              DropdownMenuItem(value: r, child: Text(r)),
+                          ],
+                          onChanged: (next) {
+                            if (next == null) return;
+                            setState(() {
+                              user.role = next;
+                              if (next != 'crew') {
+                                user.teamName = null;
+                              } else {
+                                user.teamName ??=
+                                    RepairTeamRecord.records.first.name;
+                              }
+                            });
+                          },
+                        ),
+                        if (user.role == 'crew')
+                          DropdownButton<String>(
+                            value: user.teamName ??
+                                RepairTeamRecord.records.first.name,
+                            items: [
+                              for (final t in RepairTeamRecord.records)
+                                DropdownMenuItem(
+                                  value: t.name,
+                                  child: Text(t.name),
+                                ),
+                            ],
+                            onChanged: (team) {
+                              if (team == null) return;
+                              setState(() => user.teamName = team);
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ] else if (_section == 2) ...[
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: () => _showAddAreaDialog(context),
+              icon: const Icon(Icons.add_location_alt_outlined),
+              label: const Text('Add Area'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final area in MunicipalArea.areas)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(
+                  '${area.name} (${area.zoneCode})',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  'Traffic importance: ${area.trafficImportance}/5 (30% priority weight)',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: area.trafficImportance > 1
+                          ? () => setState(() => area.trafficImportance--)
+                          : null,
+                    ),
+                    Text(
+                      '${area.trafficImportance}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: area.trafficImportance < 5
+                          ? () => setState(() => area.trafficImportance++)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ] else ...[
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: () => _showAddTeamDialog(context),
+              icon: const Icon(Icons.group_add_outlined),
+              label: const Text('Add Repair Team'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final team in RepairTeamRecord.records)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: SwitchListTile(
+                title: Text(
+                  team.name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(team.specialization),
+                value: team.isActive,
+                onChanged: (val) => setState(() => team.isActive = val),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  void _showInviteUserDialog(BuildContext context) {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    var role = 'supervisor';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Add / Invite Staff'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Full name'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: emailCtrl,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: role,
+                decoration: const InputDecoration(labelText: 'Role'),
+                items: [
+                  for (final r in AdminUserAccount.availableRoles)
+                    DropdownMenuItem(value: r, child: Text(r)),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => role = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty ||
+                    emailCtrl.text.trim().isEmpty) {
+                  return;
+                }
+                setState(() {
+                  AdminUserAccount.users.insert(
+                    0,
+                    AdminUserAccount(
+                      id: 'usr-${AdminUserAccount.users.length + 1}',
+                      fullName: nameCtrl.text.trim(),
+                      email: emailCtrl.text.trim(),
+                      role: role,
+                      teamName: role == 'crew'
+                          ? RepairTeamRecord.records.first.name
+                          : null,
+                    ),
+                  );
+                });
+                Navigator.pop(ctx);
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAddAreaDialog(BuildContext context) {
+    final nameCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    var importance = 3;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Add Municipal Area'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Area name'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: codeCtrl,
+                decoration: const InputDecoration(labelText: 'Zone code'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                initialValue: importance,
+                decoration:
+                    const InputDecoration(labelText: 'Traffic importance (1-5)'),
+                items: [
+                  for (var i = 1; i <= 5; i++)
+                    DropdownMenuItem(value: i, child: Text('$i')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => importance = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty ||
+                    codeCtrl.text.trim().isEmpty) {
+                  return;
+                }
+                setState(() {
+                  MunicipalArea.areas.add(
+                    MunicipalArea(
+                      name: nameCtrl.text.trim(),
+                      zoneCode: codeCtrl.text.trim().toUpperCase(),
+                      trafficImportance: importance,
+                    ),
+                  );
+                });
+                Navigator.pop(ctx);
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAddTeamDialog(BuildContext context) {
+    final nameCtrl = TextEditingController();
+    final specCtrl = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add Repair Team'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Team name'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: specCtrl,
+              decoration: const InputDecoration(labelText: 'Specialization'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (nameCtrl.text.trim().isEmpty) return;
+              setState(() {
+                RepairTeamRecord.records.add(
+                  RepairTeamRecord(
+                    name: nameCtrl.text.trim(),
+                    specialization: specCtrl.text.trim().isEmpty
+                        ? 'General Road Repair'
+                        : specCtrl.text.trim(),
+                  ),
+                );
+              });
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -241,46 +628,189 @@ class _ReviewDialog extends StatefulWidget {
 class _ReviewDialogState extends State<_ReviewDialog> {
   late String severity = widget.item.severity;
   late int risk = widget.item.safetyRisk;
+  late final TextEditingController _remarksController =
+      TextEditingController(text: widget.item.notes);
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-          title: const Text('Review report'),
-          content: SingleChildScrollView(
-              child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(widget.item.issue,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text('${widget.item.road} • ${widget.item.area}'),
-                const SizedBox(height: 18),
-                DropdownButtonFormField<String>(
-                    initialValue: severity,
-                    decoration:
-                        const InputDecoration(labelText: 'Confirm severity'),
-                    items: ['Low', 'Medium', 'High', 'Critical']
-                        .map((value) =>
-                            DropdownMenuItem(value: value, child: Text(value)))
-                        .toList(),
-                    onChanged: (value) =>
-                        setState(() => severity = value ?? severity)),
-                const SizedBox(height: 12),
-                Text('Safety risk: $risk / 5'),
-                Slider(
-                    value: risk.toDouble(),
-                    min: 1,
-                    max: 5,
-                    divisions: 4,
-                    label: '$risk',
-                    onChanged: (value) => setState(() => risk = value.round()))
-              ])),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel')),
-            FilledButton(
-                onPressed: () => widget.onSave(severity, risk),
-                child: const Text('Save review'))
-          ]);
+  void dispose() {
+    _remarksController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildPhotoPreview() {
+    final path = widget.item.photoPath;
+    if (path == null || path.isEmpty) {
+      return Container(
+        height: 120,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: AppTheme.stone,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Center(
+          child: Text('No damage photo attached'),
+        ),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: path.startsWith('http')
+          ? Image.network(
+              path,
+              height: 150,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                height: 120,
+                color: AppTheme.stone,
+                child: const Center(child: Text('Photo unavailable')),
+              ),
+            )
+          : Image.asset(
+              path,
+              height: 150,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final hasCoords = item.latitude != null && item.longitude != null;
+    final coords = hasCoords ? LatLng(item.latitude!, item.longitude!) : null;
+
+    return AlertDialog(
+      title: Text('Review ${item.id}'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.issue,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Chip(label: Text(item.category ?? 'Pothole')),
+                  Chip(label: Text('By ${item.reporterName ?? 'Citizen'}')),
+                  Chip(label: Text('${item.confirmations ?? 1} report(s)')),
+                  Chip(label: Text('Reported ${shortDate(item.reported)}')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Damage Photo',
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              _buildPhotoPreview(),
+              const SizedBox(height: 14),
+              Text(
+                'Location',
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${item.road} • ${item.area}'
+                '${hasCoords ? ' (${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)})' : ''}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (coords != null) ...[
+                const SizedBox(height: 8),
+                OsmPinPickerMap(
+                  selectedLocation: coords,
+                  focusCenter: coords,
+                  height: 150,
+                  onLocationSelected: (_) {},
+                ),
+              ],
+              const SizedBox(height: 14),
+              Text(
+                'Description',
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.stone,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  item.description ??
+                      'Reported road surface damage causing traffic slowdown and hazard for commuters.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: severity,
+                decoration:
+                    const InputDecoration(labelText: 'Confirm severity'),
+                items: ['Low', 'Medium', 'High', 'Critical']
+                    .map((value) =>
+                        DropdownMenuItem(value: value, child: Text(value)))
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => severity = value ?? severity),
+              ),
+              const SizedBox(height: 12),
+              Text('Safety risk: $risk / 5'),
+              Slider(
+                value: risk.toDouble(),
+                min: 1,
+                max: 5,
+                divisions: 4,
+                label: '$risk',
+                onChanged: (value) => setState(() => risk = value.round()),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _remarksController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Admin remarks (optional)',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            widget.item.notes = _remarksController.text.trim();
+            widget.onSave(severity, risk);
+          },
+          child: const Text('Save review'),
+        ),
+      ],
+    );
+  }
 }
 
 class _SupervisorWorkspace extends StatefulWidget {
@@ -292,87 +822,222 @@ class _SupervisorWorkspace extends StatefulWidget {
 
 class _SupervisorWorkspaceState extends State<_SupervisorWorkspace>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 2, vsync: this);
+  late final _tabs = TabController(length: 3, vsync: this);
+  bool _myAreasOnly = false;
+  bool _delayedOnly = false;
+  static const _myAreas = {'F-7', 'I-8'};
+
   @override
   void dispose() {
     _tabs.dispose();
     super.dispose();
   }
 
+  bool _matchesScope(RoadWorkItem item) {
+    if (_myAreasOnly && !_myAreas.contains(item.area)) return false;
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final ready = RoadWorkItem.items
-        .where((i) => i.status == 'Verified')
+        .where((i) => i.status == 'Verified' && _matchesScope(i))
         .toList()
       ..sort((a, b) => b.score.compareTo(a.score));
-    final assigned = RoadWorkItem.items
+
+    final allAssigned = RoadWorkItem.items
         .where((i) =>
-            i.status == 'Assigned' ||
-            i.status == 'In Progress' ||
-            i.status == 'Completed')
+            (i.status == 'Assigned' ||
+                i.status == 'In Progress' ||
+                i.status == 'Completed') &&
+            _matchesScope(i))
         .toList();
-    final delayed = assigned.where((i) => i.delayed).toList();
+
+    final assigned = _delayedOnly
+        ? allAssigned.where((i) => i.delayed).toList()
+        : allAssigned;
+    final delayed = allAssigned.where((i) => i.delayed).toList();
+
     return _WorkspaceFrame(
-        title: 'Team dispatch',
-        subtitle:
-            'Assign verified road repairs and keep an eye on target dates.',
-        children: [
-          _StatsRow(values: [
-            (
-              label: 'Ready to assign',
-              value: '${ready.length}',
-              icon: Icons.playlist_add_check
+      title: 'Team dispatch',
+      subtitle:
+          'Assign verified road repairs across your areas, reschedule delays, and balance crew workload.',
+      children: [
+        _StatsRow(values: [
+          (
+            label: 'Ready to assign',
+            value: '${ready.length}',
+            icon: Icons.playlist_add_check
+          ),
+          (
+            label: 'Active work',
+            value: '${allAssigned.where((i) => i.status != 'Completed').length}',
+            icon: Icons.groups_outlined
+          ),
+          (
+            label: 'Delayed',
+            value: '${delayed.length}',
+            icon: Icons.event_busy_outlined
+          ),
+        ]),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('All Areas'),
+              selected: !_myAreasOnly,
+              onSelected: (_) => setState(() => _myAreasOnly = false),
             ),
-            (
-              label: 'Active work',
-              value: '${assigned.where((i) => i.status != 'Completed').length}',
-              icon: Icons.groups_outlined
+            ChoiceChip(
+              label: Text('My Areas (${_myAreas.join(', ')})'),
+              selected: _myAreasOnly,
+              onSelected: (_) => setState(() => _myAreasOnly = true),
             ),
-            (
-              label: 'Delayed',
-              value: '${delayed.length}',
-              icon: Icons.event_busy_outlined
-            )
-          ]),
-          const SizedBox(height: 18),
-          Card(
-              child: Column(children: [
-            TabBar(controller: _tabs, tabs: const [
-              Tab(text: 'Prioritized queue'),
-              Tab(text: 'Assigned work')
-            ]),
-            SizedBox(
-                height: 430,
-                child: TabBarView(controller: _tabs, children: [
-                  ready.isEmpty
-                      ? const _EmptyMessage(
-                          icon: Icons.task_alt,
-                          text: 'No verified reports are waiting for a team.')
-                      : ListView(padding: const EdgeInsets.all(12), children: [
-                          for (final item in ready)
-                            _DispatchCard(
-                                item: item, onAssign: () => _assign(item))
-                        ]),
-                  assigned.isEmpty
-                      ? const _EmptyMessage(
-                          icon: Icons.assignment_outlined,
-                          text: 'No repair work has been assigned yet.')
-                      : ListView(padding: const EdgeInsets.all(12), children: [
-                          for (final item in assigned)
-                            _AssignmentSummary(item: item)
-                        ]),
-                ]))
-          ]))
-        ]);
+            FilterChip(
+              label: const Text('Delayed only'),
+              selected: _delayedOnly,
+              onSelected: (v) => setState(() => _delayedOnly = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Column(
+            children: [
+              TabBar(
+                controller: _tabs,
+                tabs: const [
+                  Tab(text: 'Prioritized queue'),
+                  Tab(text: 'Assigned & delayed'),
+                  Tab(text: 'Team workload'),
+                ],
+              ),
+              SizedBox(
+                height: 440,
+                child: TabBarView(
+                  controller: _tabs,
+                  children: [
+                    ready.isEmpty
+                        ? const _EmptyMessage(
+                            icon: Icons.task_alt,
+                            text: 'No verified reports are waiting for a team.',
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.all(12),
+                            children: [
+                              for (final item in ready)
+                                _DispatchCard(
+                                  item: item,
+                                  onAssign: () => _assign(item),
+                                ),
+                            ],
+                          ),
+                    assigned.isEmpty
+                        ? const _EmptyMessage(
+                            icon: Icons.assignment_outlined,
+                            text: 'No matching repair assignments.',
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.all(12),
+                            children: [
+                              for (final item in assigned)
+                                Column(
+                                  children: [
+                                    _AssignmentSummary(item: item),
+                                    if (item.status != 'Completed')
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 10),
+                                          child: TextButton.icon(
+                                            onPressed: () => _assign(item),
+                                            icon: const Icon(
+                                                Icons.swap_horiz,
+                                                size: 18),
+                                            label: const Text(
+                                                'Reassign / Reschedule'),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                    ListView(
+                      padding: const EdgeInsets.all(12),
+                      children: [
+                        for (final team in RepairTeamRecord.records) ...[
+                          Builder(
+                            builder: (context) {
+                              final teamItems = RoadWorkItem.items
+                                  .where((i) => i.team == team.name)
+                                  .toList();
+                              final activeCount = teamItems
+                                  .where((i) =>
+                                      i.status == 'Assigned' ||
+                                      i.status == 'In Progress')
+                                  .length;
+                              final delayedCount =
+                                  teamItems.where((i) => i.delayed).length;
+                              final doneCount = teamItems
+                                  .where((i) => i.status == 'Completed')
+                                  .length;
+                              return Card(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                child: ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor: team.isActive
+                                        ? AppTheme.lime
+                                        : Colors.grey.shade300,
+                                    foregroundColor: AppTheme.graphite,
+                                    child: const Icon(Icons.construction),
+                                  ),
+                                  title: Text(
+                                    team.name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700),
+                                  ),
+                                  subtitle: Text(
+                                    '${team.specialization}\n'
+                                    'Active: $activeCount • Delayed: $delayedCount • Completed: $doneCount',
+                                  ),
+                                  isThreeLine: true,
+                                  trailing: Chip(
+                                    label: Text(
+                                      team.isActive ? 'Active' : 'Inactive',
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _assign(RoadWorkItem item) async {
     final result = await showDialog<({String team, DateTime date})>(
-        context: context, builder: (_) => _AssignDialog());
+      context: context,
+      builder: (_) => _AssignDialog(),
+    );
     if (result != null) {
       item.team = result.team;
       item.targetDate = result.date;
-      item.status = 'Assigned';
+      if (item.status == 'Verified') {
+        item.status = 'Assigned';
+      }
       widget.refresh();
     }
   }
@@ -479,46 +1144,110 @@ class _AssignmentSummary extends StatelessWidget {
           trailing: _StatusPill(item.status)));
 }
 
-class _CrewWorkspace extends StatelessWidget {
+class _CrewWorkspace extends StatefulWidget {
   const _CrewWorkspace({super.key, required this.refresh});
   final VoidCallback refresh;
+
+  @override
+  State<_CrewWorkspace> createState() => _CrewWorkspaceState();
+}
+
+class _CrewWorkspaceState extends State<_CrewWorkspace> {
+  String _activeTeam = RepairTeamRecord.records.first.name;
+
   @override
   Widget build(BuildContext context) {
-    final tasks = RoadWorkItem.items
+    final openTasks = RoadWorkItem.items
         .where((i) =>
-            (i.status == 'Assigned' || i.status == 'In Progress') &&
-            (i.team == 'Alpha Road Crew' || i.team == 'Beta Asphalt Team'))
+            i.team == _activeTeam &&
+            (i.status == 'Assigned' || i.status == 'In Progress'))
         .toList();
-    final active = tasks.where((i) => i.status == 'In Progress').length;
+    final completedTasks = RoadWorkItem.items
+        .where((i) => i.team == _activeTeam && i.status == 'Completed')
+        .toList();
+    final active = openTasks.where((i) => i.status == 'In Progress').length;
+
     return _WorkspaceFrame(
-        title: 'Repair team tasks',
-        subtitle: 'Assigned field work • Alpha and Beta crews',
-        children: [
-          _StatsRow(values: [
-            (
-              label: 'Assigned',
-              value: '${tasks.where((i) => i.status == 'Assigned').length}',
-              icon: Icons.assignment_outlined
+      title: 'Repair team tasks',
+      subtitle:
+          'Scoped strictly to $_activeTeam — only your team\'s assignments are shown.',
+      children: [
+        Card(
+          margin: const EdgeInsets.only(bottom: 16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.groups_outlined, size: 20),
+                const SizedBox(width: 10),
+                const Text(
+                  'My team:',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(width: 12),
+                DropdownButton<String>(
+                  value: _activeTeam,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final team in RepairTeamRecord.records)
+                      DropdownMenuItem(
+                        value: team.name,
+                        child: Text(team.name),
+                      ),
+                  ],
+                  onChanged: (next) {
+                    if (next != null) setState(() => _activeTeam = next);
+                  },
+                ),
+              ],
             ),
-            (
-              label: 'In progress',
-              value: '$active',
-              icon: Icons.construction_outlined
-            ),
-            (
-              label: 'Delayed',
-              value: '${tasks.where((i) => i.delayed).length}',
-              icon: Icons.event_busy_outlined
-            )
-          ]),
-          const SizedBox(height: 20),
-          for (final task in tasks)
-            _CrewTaskCard(item: task, onChanged: refresh),
-          if (tasks.isEmpty)
-            const _EmptyMessage(
-                icon: Icons.task_alt,
-                text: 'No open tasks are assigned to your team.'),
-        ]);
+          ),
+        ),
+        _StatsRow(values: [
+          (
+            label: 'Assigned',
+            value:
+                '${openTasks.where((i) => i.status == 'Assigned').length}',
+            icon: Icons.assignment_outlined
+          ),
+          (
+            label: 'In progress',
+            value: '$active',
+            icon: Icons.construction_outlined
+          ),
+          (
+            label: 'Delayed',
+            value: '${openTasks.where((i) => i.delayed).length}',
+            icon: Icons.event_busy_outlined
+          ),
+          (
+            label: 'Completed',
+            value: '${completedTasks.length}',
+            icon: Icons.check_circle_outline
+          ),
+        ]),
+        const SizedBox(height: 20),
+        for (final task in openTasks)
+          _CrewTaskCard(item: task, onChanged: widget.refresh),
+        if (openTasks.isEmpty)
+          _EmptyMessage(
+            icon: Icons.task_alt,
+            text: 'No open tasks are assigned to $_activeTeam.',
+          ),
+        if (completedTasks.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          Text(
+            'Completed by $_activeTeam',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          for (final done in completedTasks) _AssignmentSummary(item: done),
+        ],
+      ],
+    );
   }
 }
 
@@ -526,6 +1255,15 @@ class _CrewTaskCard extends StatelessWidget {
   const _CrewTaskCard({required this.item, required this.onChanged});
   final RoadWorkItem item;
   final VoidCallback onChanged;
+
+  void _showSiteDetails(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _ReportDetailsPage(item: item),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -558,16 +1296,27 @@ class _CrewTaskCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 9),
                   child: Text('Update: ${item.notes}')),
             const SizedBox(height: 12),
-            Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                    onPressed: () => _update(context),
-                    icon: Icon(item.status == 'Assigned'
-                        ? Icons.play_arrow
-                        : Icons.check),
-                    label: Text(item.status == 'Assigned'
-                        ? 'Start work'
-                        : 'Mark complete')))
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _showSiteDetails(context),
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: const Text('Site & photo'),
+                ),
+                FilledButton.icon(
+                  onPressed: () => _update(context),
+                  icon: Icon(item.status == 'Assigned'
+                      ? Icons.play_arrow
+                      : Icons.check),
+                  label: Text(item.status == 'Assigned'
+                      ? 'Start work'
+                      : 'Mark complete'),
+                ),
+              ],
+            ),
           ])));
 
   void _update(BuildContext context) {
@@ -615,95 +1364,405 @@ class _CrewTaskCard extends StatelessWidget {
   }
 }
 
-class _PlannerWorkspace extends StatelessWidget {
+class _PlannerWorkspace extends StatefulWidget {
   const _PlannerWorkspace({super.key});
+
+  @override
+  State<_PlannerWorkspace> createState() => _PlannerWorkspaceState();
+}
+
+class _PlannerWorkspaceState extends State<_PlannerWorkspace> {
+  String _selectedArea = 'All';
+
   @override
   Widget build(BuildContext context) {
-    final total = RoadWorkItem.items.length;
-    final open = RoadWorkItem.items
+    final allAreas = RoadWorkItem.items.map((i) => i.area).toSet().toList()
+      ..sort();
+    final scoped = _selectedArea == 'All'
+        ? RoadWorkItem.items
+        : RoadWorkItem.items.where((i) => i.area == _selectedArea).toList();
+
+    final total = scoped.length;
+    final open = scoped
         .where((i) =>
             i.status != 'Completed' &&
             i.status != 'Rejected' &&
             i.status != 'Duplicate')
         .length;
-    final completed =
-        RoadWorkItem.items.where((i) => i.status == 'Completed').length;
-    final delayed = RoadWorkItem.items.where((i) => i.delayed).length;
-    final areas = RoadWorkItem.items.map((i) => i.area).toSet().toList()
-      ..sort();
+    final completed = scoped.where((i) => i.status == 'Completed').length;
+    final delayed = scoped.where((i) => i.delayed).length;
+    final completionRate = total == 0 ? 0 : ((completed / total) * 100).round();
+
+    final severities = ['Critical', 'High', 'Medium', 'Low'];
+    final hotspots = scoped
+        .where((i) => i.status != 'Completed' && i.score >= 70)
+        .toList()
+      ..sort((a, b) => b.score.compareTo(a.score));
+
     return _WorkspaceFrame(
-        title: 'Area maintenance',
-        subtitle:
-            'A snapshot of report volume and repair progress by service area.',
-        children: [
-          _StatsRow(values: [
-            (
-              label: 'Total reports',
-              value: '$total',
-              icon: Icons.insert_chart_outlined
+      title: 'Area maintenance',
+      subtitle:
+          'Read-only analytics: defect volume, severity mix, priority hotspots, and team capacity.',
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('All Areas'),
+              selected: _selectedArea == 'All',
+              onSelected: (_) => setState(() => _selectedArea = 'All'),
             ),
-            (label: 'Open', value: '$open', icon: Icons.pending_actions),
-            (label: 'Completed', value: '$completed', icon: Icons.task_alt),
-            (
-              label: 'Delayed',
-              value: '$delayed',
-              icon: Icons.event_busy_outlined
-            )
-          ]),
-          const SizedBox(height: 24),
-          Text('Reports by area',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(children: [
-                    for (final area in areas)
-                      _AreaBar(
-                          area: area,
-                          count: RoadWorkItem.items
-                              .where((i) => i.area == area)
-                              .length,
-                          max: RoadWorkItem.items.length)
-                  ]))),
-          const SizedBox(height: 22),
-          Text('Priority hotspots',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          for (final item
-              in RoadWorkItem.items
-                  .where((i) => i.status != 'Completed' && i.score >= 70)
-                  .toList()
-                ..sort((a, b) => b.score.compareTo(a.score)))
+            for (final area in allAreas)
+              ChoiceChip(
+                label: Text(area),
+                selected: _selectedArea == area,
+                onSelected: (_) => setState(() => _selectedArea = area),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _StatsRow(values: [
+          (
+            label: 'Total reports',
+            value: '$total',
+            icon: Icons.insert_chart_outlined
+          ),
+          (label: 'Open', value: '$open', icon: Icons.pending_actions),
+          (
+            label: 'Completed ($completionRate%)',
+            value: '$completed',
+            icon: Icons.task_alt
+          ),
+          (
+            label: 'Delayed',
+            value: '$delayed',
+            icon: Icons.event_busy_outlined
+          ),
+        ]),
+        const SizedBox(height: 22),
+        Text(
+          'Live defect map',
+          style: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            height: 360,
+            child: OsmReportsOverviewMap(
+              reports: [
+                for (final item in scoped)
+                  CitizenReport(
+                    id: item.id,
+                    title: item.issue,
+                    area: item.area,
+                    road: item.road,
+                    severity: item.severity,
+                    status: item.status == 'Pending Review'
+                        ? 'Submitted'
+                        : item.status,
+                    date: item.reported,
+                    description: item.description ?? '',
+                    category: item.category ?? 'Pothole',
+                    latitude: item.latitude,
+                    longitude: item.longitude,
+                  ),
+              ],
+              onReportTap: (tapped) {
+                final match = scoped.where((i) => i.id == tapped.id).firstOrNull;
+                if (match != null) {
+                  _showReportDetails(context, match);
+                }
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          'Severity distribution',
+          style: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                for (final sev in severities)
+                  Chip(
+                    avatar: _SeverityBadge(sev),
+                    label: Text(
+                      '${scoped.where((i) => i.severity == sev).length} $sev',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          'Reports by area',
+          style: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              children: [
+                for (final area in allAreas)
+                  _AreaBar(
+                    area: area,
+                    count: RoadWorkItem.items
+                        .where((i) => i.area == area)
+                        .length,
+                    max: RoadWorkItem.items.length,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          'Priority hotspots',
+          style: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        if (hotspots.isEmpty)
+          const _EmptyMessage(
+            icon: Icons.check_circle_outline,
+            text: 'No open high-priority hotspots in this selection.',
+          )
+        else
+          for (final item in hotspots)
             Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.location_on_outlined),
+                title: Text(
+                  '${item.area} • ${item.road}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text('${item.issue} • ${item.severity} • Tap for details'),
+                trailing: _ScoreBadge(item.score),
+                onTap: () => _showReportDetails(context, item),
+              ),
+            ),
+        const SizedBox(height: 18),
+        Text(
+          'Team performance & capacity',
+          style: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        for (final team in RepairTeamRecord.records)
+          Builder(
+            builder: (context) {
+              final teamItems =
+                  scoped.where((i) => i.team == team.name).toList();
+              final openCount =
+                  teamItems.where((i) => i.status != 'Completed').length;
+              final delayedCount = teamItems.where((i) => i.delayed).length;
+              final doneCount =
+                  teamItems.where((i) => i.status == 'Completed').length;
+              return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                    leading: const Icon(Icons.location_on_outlined),
-                    title: Text('${item.area} • ${item.road}',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(item.issue),
-                    trailing: _ScoreBadge(item.score))),
-          const SizedBox(height: 18),
-          Text('Workload by team',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          for (final team in RoadWorkItem.teams)
+                  leading: const Icon(Icons.groups_outlined),
+                  title: Text(
+                    team.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    'Open: $openCount • Delayed: $delayedCount • Completed: $doneCount',
+                  ),
+                  trailing: Chip(
+                    label: Text(team.isActive ? 'Active' : 'Inactive'),
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  void _showReportDetails(BuildContext context, RoadWorkItem item) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _ReportDetailsPage(item: item),
+      ),
+    );
+  }
+}
+
+class _ReportDetailsPage extends StatelessWidget {
+  const _ReportDetailsPage({required this.item});
+  final RoadWorkItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasCoords = item.latitude != null && item.longitude != null;
+    final coords = hasCoords ? LatLng(item.latitude!, item.longitude!) : null;
+    final photo = item.photoPath;
+    final width = MediaQuery.sizeOf(context).width;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${item.id} • Report details'),
+      ),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          width < 600 ? 16 : 36,
+          20,
+          width < 600 ? 16 : 36,
+          36,
+        ),
+        children: [
+          Text(
+            item.issue,
+            style: Theme.of(context)
+                .textTheme
+                .headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _StatusPill(item.status),
+              _SeverityBadge(item.severity),
+              Chip(label: Text(item.category ?? 'Pothole')),
+              Chip(label: Text('Priority ${item.score.toStringAsFixed(1)}')),
+              Chip(label: Text('Safety ${item.safetyRisk}/5')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Reported ${shortDate(item.reported)} by ${item.reporterName ?? 'Citizen'} • ${item.confirmations ?? 1} report(s)',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          if (item.team != null) ...[
+            const SizedBox(height: 10),
             Card(
-                child: ListTile(
-                    leading: const Icon(Icons.groups_outlined),
-                    title: Text(team),
-                    trailing: Text(
-                        '${RoadWorkItem.items.where((i) => i.team == team && i.status != 'Completed').length} open'))),
-        ]);
+              child: ListTile(
+                leading: const Icon(Icons.construction_outlined),
+                title: Text(
+                  'Assigned to ${item.team}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text('Target date: ${shortDate(item.targetDate)}'),
+                trailing: item.delayed
+                    ? const Chip(
+                        label: Text(
+                          'Delayed',
+                          style: TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Text(
+            'Damage Photo',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          if (photo != null && photo.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: photo.startsWith('http')
+                  ? Image.network(
+                      photo,
+                      height: 240,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    )
+                  : Image.asset(
+                      photo,
+                      height: 240,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+            )
+          else
+            Container(
+              height: 140,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Center(child: Text('No damage photo attached')),
+            ),
+          const SizedBox(height: 20),
+          Text(
+            'Location',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${item.road} • ${item.area}'
+            '${hasCoords ? ' (${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)})' : ''}',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          if (coords != null) ...[
+            const SizedBox(height: 10),
+            OsmPinPickerMap(
+              selectedLocation: coords,
+              focusCenter: coords,
+              height: 280,
+              onLocationSelected: (_) {},
+            ),
+          ],
+          const SizedBox(height: 20),
+          Text(
+            'Description',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                item.description ??
+                    'Reported road surface damage causing traffic slowdown and hazard for commuters.',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

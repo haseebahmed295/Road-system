@@ -47,8 +47,8 @@ void main() {
 
     await tester.tap(find.text('Community'));
     await tester.pumpAndSettle();
-    expect(find.text('Fix Together'), findsOneWidget);
-    expect(find.text('Top Contributors'), findsOneWidget);
+    expect(find.text('Community Feed'), findsOneWidget);
+    expect(find.text('Active Issues'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();

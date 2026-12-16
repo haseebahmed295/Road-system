@@ -10,6 +10,14 @@ class RoadWorkItem {
     required this.score,
     required this.safetyRisk,
     required this.reported,
+    this.category = 'Pothole',
+    this.reporterName = 'Zainab Ali',
+    this.description =
+        'Reported road surface damage causing traffic slowdown and hazard for commuters.',
+    this.latitude = 33.7215,
+    this.longitude = 73.0561,
+    this.photoPath = 'assets/branding/rdrps_hero.png',
+    this.confirmations = 1,
     this.status = 'Pending Review',
     this.team,
     this.targetDate,
@@ -20,6 +28,13 @@ class RoadWorkItem {
   final String road;
   final String area;
   final String issue;
+  final String? category;
+  final String? reporterName;
+  final String? description;
+  final double? latitude;
+  final double? longitude;
+  final String? photoPath;
+  final int? confirmations;
   String severity;
   double score;
   int safetyRisk;
@@ -115,6 +130,111 @@ class RoadWorkItem {
     'Alpha Road Crew',
     'Beta Asphalt Team',
     'Gamma Maintenance'
+  ];
+}
+
+class AdminUserAccount {
+  AdminUserAccount({
+    required this.id,
+    required this.fullName,
+    required this.email,
+    required this.role,
+    this.teamName,
+  });
+
+  final String id;
+  final String fullName;
+  final String email;
+  String role;
+  String? teamName;
+
+  static const availableRoles = [
+    'citizen',
+    'admin',
+    'supervisor',
+    'crew',
+    'planner',
+  ];
+
+  static final List<AdminUserAccount> users = [
+    AdminUserAccount(
+      id: 'usr-001',
+      fullName: 'Ayesha Siddiqui',
+      email: 'admin@rdrps.pk',
+      role: 'admin',
+    ),
+    AdminUserAccount(
+      id: 'usr-002',
+      fullName: 'Bilal Mahmood',
+      email: 'supervisor@rdrps.pk',
+      role: 'supervisor',
+    ),
+    AdminUserAccount(
+      id: 'usr-003',
+      fullName: 'Usman Tariq',
+      email: 'crew.alpha@rdrps.pk',
+      role: 'crew',
+      teamName: 'Alpha Road Crew',
+    ),
+    AdminUserAccount(
+      id: 'usr-004',
+      fullName: 'Hina Farooq',
+      email: 'planner@rdrps.pk',
+      role: 'planner',
+    ),
+    AdminUserAccount(
+      id: 'usr-005',
+      fullName: 'Zainab Ali',
+      email: 'citizen@rdrps.pk',
+      role: 'citizen',
+    ),
+  ];
+}
+
+class MunicipalArea {
+  MunicipalArea({
+    required this.name,
+    required this.zoneCode,
+    required this.trafficImportance,
+  });
+
+  final String name;
+  final String zoneCode;
+  int trafficImportance;
+
+  static final List<MunicipalArea> areas = [
+    MunicipalArea(name: 'Blue Area', zoneCode: 'ISB-BA', trafficImportance: 5),
+    MunicipalArea(name: 'F-7', zoneCode: 'ISB-F7', trafficImportance: 4),
+    MunicipalArea(name: 'G-10', zoneCode: 'ISB-G10', trafficImportance: 4),
+    MunicipalArea(name: 'I-8', zoneCode: 'ISB-I8', trafficImportance: 3),
+    MunicipalArea(name: 'F-6', zoneCode: 'ISB-F6', trafficImportance: 3),
+  ];
+}
+
+class RepairTeamRecord {
+  RepairTeamRecord({
+    required this.name,
+    required this.specialization,
+    this.isActive = true,
+  });
+
+  final String name;
+  final String specialization;
+  bool isActive;
+
+  static final List<RepairTeamRecord> records = [
+    RepairTeamRecord(
+      name: 'Alpha Road Crew',
+      specialization: 'Potholes & Asphalt Patching',
+    ),
+    RepairTeamRecord(
+      name: 'Beta Asphalt Team',
+      specialization: 'Major Arterial Resurfacing',
+    ),
+    RepairTeamRecord(
+      name: 'Gamma Maintenance',
+      specialization: 'Drainage, Manholes & Signage',
+    ),
   ];
 }
 
