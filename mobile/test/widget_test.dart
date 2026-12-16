@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rdrps_mobile/app/app.dart';
 
 void main() {
-  testWidgets('shows citizen home and 5-option floating nav bar',
+  testWidgets('shows login/signup screen and allows entering demo mode',
       (tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
@@ -11,6 +11,30 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const RdrpsApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('RaastaCare'), findsOneWidget);
+    expect(find.text('Log In'), findsWidgets);
+    expect(find.text('Sign Up'), findsOneWidget);
+
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Full name'), findsOneWidget);
+    expect(find.text('Create Account'), findsOneWidget);
+
+    await tester.tap(find.text('Continue in Demo Mode'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent Issues'), findsOneWidget);
+  });
+
+  testWidgets('shows citizen home and 5-option floating nav bar',
+      (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const RdrpsApp(skipAuth: true));
     await tester.pumpAndSettle();
 
     expect(find.text('Recent Issues'), findsOneWidget);
@@ -38,7 +62,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const RdrpsApp());
+    await tester.pumpWidget(const RdrpsApp(skipAuth: true));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
@@ -55,7 +79,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const RdrpsApp());
+    await tester.pumpWidget(const RdrpsApp(skipAuth: true));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Admin').last);
     await tester.pumpAndSettle();
