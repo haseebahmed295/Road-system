@@ -46,7 +46,11 @@ jobs:
         working-directory: mobile
         run: |
           BUILD_TYPE="${{ inputs.build_type || 'release' }}"
-          flutter build apk --${BUILD_TYPE}
+          flutter build apk --${BUILD_TYPE} \
+            --dart-define=API_BASE_URL=https://road-system.vercel.app/api/v1 \
+            --dart-define=ENABLE_DEMO_MODE=false \
+            --dart-define=SUPABASE_URL="${{ secrets.SUPABASE_URL }}" \
+            --dart-define=SUPABASE_ANON_KEY="${{ secrets.SUPABASE_ANON_KEY }}"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../core/network/rdrps_live_service.dart';
 import 'auth_service.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -282,12 +283,14 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: _submitting ? null : _continueDemo,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Continue in Demo Mode'),
-                  ),
+                  if (RdrpsLiveService.enableDemoMode) ...[
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: _submitting ? null : _continueDemo,
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Continue in Demo Mode'),
+                    ),
+                  ],
                 ],
               ),
             ),

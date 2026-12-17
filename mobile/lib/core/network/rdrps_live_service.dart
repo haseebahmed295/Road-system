@@ -19,7 +19,12 @@ class RdrpsLiveService {
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:3000/api/v1',
+    defaultValue: 'https://road-system.vercel.app/api/v1',
+  );
+
+  static const bool enableDemoMode = bool.fromEnvironment(
+    'ENABLE_DEMO_MODE',
+    defaultValue: true,
   );
 
   static const String demoEmail = String.fromEnvironment(
