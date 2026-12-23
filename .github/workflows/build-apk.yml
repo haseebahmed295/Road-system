@@ -21,6 +21,8 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -58,3 +60,12 @@ jobs:
           name: rdrps-mobile-apk-${{ inputs.build_type || 'release' }}
           path: mobile/build/app/outputs/flutter-apk/app-*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v${{ github.run_number }}
+          name: Android APK Build #${{ github.run_number }} (${{ inputs.build_type || 'release' }})
+          generate_release_notes: true
+          make_latest: true
+          files: mobile/build/app/outputs/flutter-apk/app-*.apk
