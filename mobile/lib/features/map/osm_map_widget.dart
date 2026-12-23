@@ -1,7 +1,8 @@
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
@@ -17,20 +18,22 @@ const LatLng kIslamabadCenter = LatLng(33.6844, 73.0479);
 bool get _isWidgetTest =>
     WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
-/// Interactive MapLibre + OpenStreetMap pin picker for reporting road damage.
+/// Interactive or read-only MapLibre + OpenStreetMap pin map.
 class OsmPinPickerMap extends StatefulWidget {
   const OsmPinPickerMap({
     super.key,
     required this.selectedLocation,
     required this.focusCenter,
-    required this.onLocationSelected,
+    this.onLocationSelected,
     this.height = 240,
+    this.readOnly = false,
   });
 
   final LatLng? selectedLocation;
   final LatLng focusCenter;
-  final ValueChanged<LatLng> onLocationSelected;
+  final ValueChanged<LatLng>? onLocationSelected;
   final double height;
+  final bool readOnly;
 
   @override
   State<OsmPinPickerMap> createState() => _OsmPinPickerMapState();
@@ -65,7 +68,7 @@ class _OsmPinPickerMapState extends State<OsmPinPickerMap> {
         CircleOptions(
           geometry: loc,
           circleRadius: 10,
-          circleColor: '#F2B705',
+          circleColor: '#D0F04A',
           circleStrokeColor: '#1E201D',
           circleStrokeWidth: 3,
         ),
@@ -79,7 +82,8 @@ class _OsmPinPickerMapState extends State<OsmPinPickerMap> {
   }
 
   void _handleTap(Point<double> _, LatLng coords) {
-    widget.onLocationSelected(coords);
+    if (widget.readOnly) return;
+    widget.onLocationSelected?.call(coords);
   }
 
   @override
@@ -91,7 +95,9 @@ class _OsmPinPickerMapState extends State<OsmPinPickerMap> {
             ? 'Map preview'
             : 'Pinned ${widget.selectedLocation!.latitude.toStringAsFixed(4)}, '
                 '${widget.selectedLocation!.longitude.toStringAsFixed(4)}',
-        onTap: () => widget.onLocationSelected(widget.focusCenter),
+        onTap: widget.readOnly
+            ? null
+            : () => widget.onLocationSelected?.call(widget.focusCenter),
       );
     }
 
@@ -111,6 +117,11 @@ class _OsmPinPickerMapState extends State<OsmPinPickerMap> {
               myLocationEnabled: false,
               compassEnabled: true,
               attributionEnabled: false,
+              gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+                Factory<OneSequenceGestureRecognizer>(
+                  () => EagerGestureRecognizer(),
+                ),
+              },
               onMapCreated: (controller) {
                 _controller = controller;
               },
@@ -118,36 +129,40 @@ class _OsmPinPickerMapState extends State<OsmPinPickerMap> {
                 _styleReady = true;
                 _syncPinCircle();
               },
-              onMapClick: _handleTap,
+              onMapClick: widget.readOnly ? null : _handleTap,
             ),
             Positioned(
               top: 10,
               left: 10,
               child: _MapBadge(
                 text: widget.selectedLocation == null
-                    ? 'Tap map to drop pin'
+                    ? (widget.readOnly
+                        ? 'Location coordinates unavailable'
+                        : 'Tap map to drop pin')
                     : '${widget.selectedLocation!.latitude.toStringAsFixed(5)}, '
                         '${widget.selectedLocation!.longitude.toStringAsFixed(5)}',
               ),
             ),
-            Positioned(
-              right: 10,
-              bottom: 28,
-              child: IconButton.filled(
-                tooltip: 'Center on selected area',
-                onPressed: () {
-                  _controller?.animateCamera(
-                    CameraUpdate.newLatLngZoom(widget.focusCenter, 14.5),
-                  );
-                  widget.onLocationSelected(widget.focusCenter);
-                },
-                style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xFFF2B705),
-                  foregroundColor: AppTheme.graphite,
+            if (!widget.readOnly)
+              Positioned(
+                right: 10,
+                bottom: 28,
+                child: IconButton.filled(
+                  tooltip: 'Center on selected area',
+                  onPressed: () {
+                    _controller?.animateCamera(
+                      CameraUpdate.newLatLngZoom(widget.focusCenter, 14.5),
+                    );
+                    widget.onLocationSelected?.call(widget.focusCenter);
+                  },
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppTheme.lime,
+                    foregroundColor: AppTheme.graphite,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  icon: const Icon(Icons.center_focus_strong),
                 ),
-                icon: const Icon(Icons.my_location),
               ),
-            ),
             const Positioned(
               left: 8,
               bottom: 6,
@@ -182,31 +197,31 @@ const _categoryChips = <_FilterChipDef>[
     value: 'Pothole',
     label: 'Pothole',
     icon: Icons.add_road,
-    color: Color(0xFFDF6D14),
+    color: Color(0xFF9A4D16),
   ),
   _FilterChipDef(
     value: 'Crack',
     label: 'Crack',
     icon: Icons.broken_image_outlined,
-    color: Color(0xFF8D6E63),
+    color: Color(0xFF6D4C41),
   ),
   _FilterChipDef(
     value: 'Broken Edge',
     label: 'Broken Edge',
     icon: Icons.warning_amber_rounded,
-    color: Color(0xFFD84315),
+    color: Color(0xFFA61C1C),
   ),
   _FilterChipDef(
     value: 'Flooding',
     label: 'Flooding',
     icon: Icons.water_drop,
-    color: Color(0xFF1E88E5),
+    color: Color(0xFF1F5480),
   ),
   _FilterChipDef(
     value: 'Signage',
     label: 'Signage',
     icon: Icons.traffic,
-    color: Color(0xFF7B1FA2),
+    color: Color(0xFF524680),
   ),
 ];
 
@@ -216,25 +231,25 @@ const _severityChips = <_FilterChipDef>[
     value: 'Critical',
     label: 'Critical',
     icon: Icons.priority_high,
-    color: Color(0xFFC62828),
+    color: AppTheme.severityCritical,
   ),
   _FilterChipDef(
     value: 'High',
     label: 'High',
     icon: Icons.arrow_upward,
-    color: Color(0xFFEF6C00),
+    color: AppTheme.severityHigh,
   ),
   _FilterChipDef(
     value: 'Medium',
     label: 'Medium',
     icon: Icons.remove,
-    color: Color(0xFFF9A825),
+    color: AppTheme.severityMedium,
   ),
   _FilterChipDef(
     value: 'Low',
     label: 'Low',
     icon: Icons.arrow_downward,
-    color: Color(0xFF1565C0),
+    color: AppTheme.severityLow,
   ),
 ];
 
@@ -244,25 +259,31 @@ const _statusChips = <_FilterChipDef>[
     value: 'Submitted',
     label: 'Submitted',
     icon: Icons.mark_email_unread_outlined,
-    color: Color(0xFF756C5B),
+    color: AppTheme.statusPendingReview,
   ),
   _FilterChipDef(
     value: 'Verified',
     label: 'Verified',
     icon: Icons.verified_outlined,
-    color: Color(0xFF655C8A),
+    color: AppTheme.statusVerified,
+  ),
+  _FilterChipDef(
+    value: 'Assigned',
+    label: 'Assigned',
+    icon: Icons.assignment_ind_outlined,
+    color: AppTheme.statusAssigned,
   ),
   _FilterChipDef(
     value: 'In Progress',
     label: 'In Progress',
     icon: Icons.construction,
-    color: Color(0xFF315F8C),
+    color: AppTheme.statusInProgress,
   ),
   _FilterChipDef(
     value: 'Completed',
     label: 'Completed',
     icon: Icons.check_circle_outline,
-    color: Color(0xFF36724A),
+    color: AppTheme.statusCompleted,
   ),
 ];
 
@@ -272,10 +293,18 @@ class OsmReportsOverviewMap extends StatefulWidget {
     super.key,
     required this.reports,
     required this.onReportTap,
+    this.bottomOverlayInset,
+    this.embedded = false,
   });
 
   final List<CitizenReport> reports;
   final ValueChanged<CitizenReport> onReportTap;
+
+  /// Extra bottom padding for map overlays (e.g., to clear a floating nav bar).
+  final double? bottomOverlayInset;
+
+  /// True when placed inside a scrollable container like Planner analytics.
+  final bool embedded;
 
   @override
   State<OsmReportsOverviewMap> createState() => _OsmReportsOverviewMapState();
@@ -326,6 +355,15 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
       }
       return true;
     }).toList();
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _selectedFilter = 'All';
+    });
+    _renderMarkers();
   }
 
   Future<void> _ensureMarkerImages(MapLibreMapController controller) async {
@@ -439,12 +477,20 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
   @override
   Widget build(BuildContext context) {
     final visible = _filteredReports;
+    final dark = AppTheme.isDark(context);
+    final bottomInset = widget.bottomOverlayInset ??
+        (widget.embedded
+            ? 12.0
+            : MediaQuery.paddingOf(context).bottom + 98.0);
+    final chipSurface = dark ? AppTheme.darkSurface : Colors.white;
+    final chipText = dark ? AppTheme.stone : AppTheme.graphite;
+    final hasActiveFilter = _query.trim().isNotEmpty || _selectedFilter != 'All';
 
     if (_isWidgetTest) {
       return _TestMapPlaceholder(
         height: 360,
         label: 'Live OSM map (${visible.length} reports)',
-        onTap: () {},
+        onTap: null,
       );
     }
 
@@ -459,6 +505,13 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
           styleString: kOsmStyleUrl,
           compassEnabled: true,
           attributionEnabled: false,
+          gestureRecognizers: widget.embedded
+              ? <Factory<OneSequenceGestureRecognizer>>{
+                  Factory<OneSequenceGestureRecognizer>(
+                    () => EagerGestureRecognizer(),
+                  ),
+                }
+              : const <Factory<OneSequenceGestureRecognizer>>{},
           onMapCreated: (controller) {
             _controller = controller;
             controller.onSymbolTapped.add((symbol) {
@@ -478,11 +531,10 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Floating Search Bar
               Material(
                 elevation: 4,
                 borderRadius: BorderRadius.circular(28),
-                color: Colors.white,
+                color: chipSurface,
                 child: TextField(
                   controller: _searchController,
                   onChanged: (value) {
@@ -491,10 +543,12 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
                   },
                   onSubmitted: _onSearchSubmitted,
                   decoration: InputDecoration(
-                    hintText: 'Search Islamabad road, sector, or ID...',
+                    hintText: 'Search Islamabad road, sector, or ID',
+                    filled: false,
                     prefixIcon: const Icon(Icons.search, size: 22),
                     suffixIcon: _query.isNotEmpty
                         ? IconButton(
+                            tooltip: 'Clear search',
                             icon: const Icon(Icons.close, size: 20),
                             onPressed: () {
                               _searchController.clear();
@@ -513,12 +567,11 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
-              // Filter Mode Segmented Pill (Category | Severity | Status)
+              const SizedBox(height: 8),
               Material(
                 elevation: 2,
                 borderRadius: BorderRadius.circular(24),
-                color: Colors.white,
+                color: chipSurface,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
                   child: Row(
@@ -561,10 +614,9 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
-              // Horizontal Scrollable Icon Chips
+              const SizedBox(height: 8),
               SizedBox(
-                height: 40,
+                height: 44,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: _activeChips.length,
@@ -575,7 +627,9 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
                     return Material(
                       elevation: 2,
                       borderRadius: BorderRadius.circular(22),
-                      color: selected ? const Color(0xFF1B2430) : Colors.white,
+                      color: selected
+                          ? (dark ? AppTheme.lime : AppTheme.graphite)
+                          : chipSurface,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(22),
                         onTap: () {
@@ -585,7 +639,7 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
-                            vertical: 8,
+                            vertical: 10,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -595,8 +649,12 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
                                   chip.icon,
                                   size: 16,
                                   color: selected
-                                      ? Colors.white
-                                      : (chip.color ?? AppTheme.graphite),
+                                      ? (dark
+                                          ? AppTheme.graphite
+                                          : Colors.white)
+                                      : (dark
+                                          ? AppTheme.stone
+                                          : (chip.color ?? AppTheme.graphite)),
                                 ),
                                 const SizedBox(width: 6),
                               ],
@@ -604,8 +662,10 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
                                 chip.label,
                                 style: TextStyle(
                                   color: selected
-                                      ? Colors.white
-                                      : AppTheme.graphite,
+                                      ? (dark
+                                          ? AppTheme.graphite
+                                          : Colors.white)
+                                      : chipText,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
                                 ),
@@ -621,50 +681,84 @@ class _OsmReportsOverviewMapState extends State<OsmReportsOverviewMap> {
             ],
           ),
         ),
-        Positioned(
-          left: 12,
-          bottom: 108,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .94),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .12),
-                  blurRadius: 8,
+        if (visible.isEmpty && hasActiveFilter)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: bottomInset + 64,
+            child: Card(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'No road issues match your current map filter.',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _resetFilters,
+                      child: const Text('Reset'),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: Text(
-              '${visible.length} ${visible.length == 1 ? 'defect' : 'defects'} shown',
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 12.5,
               ),
             ),
+          ),
+        Positioned(
+          left: 12,
+          bottom: bottomInset,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: chipSurface.withValues(alpha: .95),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .14),
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
+                child: Text(
+                  '${visible.length} ${visible.length == 1 ? 'defect' : 'defects'} shown',
+                  style: TextStyle(
+                    color: chipText,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const _OsmAttribution(),
+            ],
           ),
         ),
         Positioned(
           right: 12,
-          bottom: 102,
-          child: FloatingActionButton.small(
-            heroTag: 'recenter-osm',
-            backgroundColor: Colors.white,
-            foregroundColor: AppTheme.graphite,
-            tooltip: 'Center on Islamabad',
-            onPressed: () {
-              _controller?.animateCamera(
-                CameraUpdate.newLatLngZoom(kIslamabadCenter, 12.2),
-              );
-            },
-            child: const Icon(Icons.my_location),
+          bottom: bottomInset,
+          child: Material(
+            elevation: 3,
+            color: chipSurface,
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: 'Reset view to Islamabad',
+              color: chipText,
+              onPressed: () {
+                _controller?.animateCamera(
+                  CameraUpdate.newLatLngZoom(kIslamabadCenter, 12.2),
+                );
+              },
+              icon: const Icon(Icons.center_focus_strong),
+            ),
           ),
-        ),
-        const Positioned(
-          left: 10,
-          bottom: 92,
-          child: _OsmAttribution(),
         ),
       ],
     );
@@ -684,20 +778,34 @@ class _ModePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF1B2430) : Colors.transparent,
+    final dark = AppTheme.isDark(context);
+    final selectedBg = dark ? AppTheme.lime : AppTheme.graphite;
+    final selectedFg = dark ? AppTheme.graphite : Colors.white;
+    final unselectedFg = AppTheme.mutedText(context);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label filter mode',
+      child: Material(
+        color: selected ? selectedBg : Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
           borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : const Color(0xFF5D636A),
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? selectedFg : unselectedFg,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -714,7 +822,7 @@ class _MapBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.graphite.withValues(alpha: .88),
+        color: AppTheme.graphite.withValues(alpha: .9),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -744,7 +852,7 @@ class _OsmAttribution extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .85),
+        color: Colors.white.withValues(alpha: .9),
         borderRadius: BorderRadius.circular(6),
       ),
       child: const Text(
@@ -764,14 +872,14 @@ class _TestMapPlaceholder extends StatelessWidget {
 
   final double height;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Material(
-        color: const Color(0xFFE3E0D6),
+        color: AppTheme.surfaceSubtle(context),
         child: InkWell(
           onTap: onTap,
           child: SizedBox(

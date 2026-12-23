@@ -42,7 +42,7 @@ class AuthService {
     if (!RdrpsLiveService.hasSupabaseConfig) {
       return const AuthResult(
         error:
-            'Supabase is not configured. Pass --dart-define=SUPABASE_URL=... and SUPABASE_ANON_KEY=... or use Demo Mode.',
+            'Live sign-in is not configured in this build. Use Demo Mode below to explore the app.',
       );
     }
 
@@ -108,7 +108,7 @@ class AuthService {
     if (!RdrpsLiveService.hasSupabaseConfig) {
       return const AuthResult(
         error:
-            'Supabase is not configured. Pass --dart-define=SUPABASE_URL=... and SUPABASE_ANON_KEY=... or use Demo Mode.',
+            'Live sign-in is not configured in this build. Use Demo Mode below to explore the app.',
       );
     }
 

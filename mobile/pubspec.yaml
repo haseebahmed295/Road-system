@@ -10,6 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.6.0
+  lottie: ^3.1.2
+  lucide_icons_flutter: ^3.1.9
   maplibre_gl: ^0.28.1
 
 dev_dependencies:
@@ -22,3 +24,4 @@ flutter:
   assets:
     - assets/branding/rdrps_hero.png
     - assets/branding/rdrps_logo.png
+    - assets/animations/

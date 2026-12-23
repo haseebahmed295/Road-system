@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme.dart';
+
 class RoadWorkItem {
   RoadWorkItem({
     required this.id,
@@ -14,9 +16,10 @@ class RoadWorkItem {
     this.reporterName = 'Zainab Ali',
     this.description =
         'Reported road surface damage causing traffic slowdown and hazard for commuters.',
-    this.latitude = 33.7215,
-    this.longitude = 73.0561,
-    this.photoPath = 'assets/branding/rdrps_hero.png',
+    this.latitude,
+    this.longitude,
+    this.photoPath,
+    this.proofPhotoAttached = false,
     this.confirmations = 1,
     this.status = 'Pending Review',
     this.team,
@@ -34,6 +37,7 @@ class RoadWorkItem {
   final double? latitude;
   final double? longitude;
   final String? photoPath;
+  bool proofPhotoAttached;
   final int? confirmations;
   String severity;
   double score;
@@ -51,86 +55,121 @@ class RoadWorkItem {
 
   static final List<RoadWorkItem> items = [
     RoadWorkItem(
-        id: 'RDR-2026-0152',
-        road: 'Jinnah Avenue',
-        area: 'F-7',
-        issue: 'Deep pothole near bus stop',
-        severity: 'Critical',
-        score: 92.5,
-        safetyRisk: 5,
-        reported: DateTime(2026, 12, 7)),
+      id: 'RDR-2026-0152',
+      road: 'Jinnah Super Market Road',
+      area: 'F-7',
+      issue: 'Deep pothole near bus stop',
+      severity: 'Critical',
+      score: 92.5,
+      safetyRisk: 5,
+      reported: DateTime(2026, 12, 7),
+      category: 'Pothole',
+      description:
+          'A deep pothole in the left lane is causing vehicles to swerve near the bus stop.',
+      latitude: 33.7215,
+      longitude: 73.0561,
+    ),
     RoadWorkItem(
-        id: 'RDR-2026-0149',
-        road: 'Khattak Road',
-        area: 'G-10',
-        issue: 'Cracked road surface',
-        severity: 'High',
-        score: 78.2,
-        safetyRisk: 4,
-        reported: DateTime(2026, 12, 6)),
+      id: 'RDR-2026-0149',
+      road: 'Khattak Road',
+      area: 'G-10',
+      issue: 'Cracked road surface',
+      severity: 'High',
+      score: 78.2,
+      safetyRisk: 4,
+      reported: DateTime(2026, 12, 6),
+      category: 'Crack',
+      description: 'Long cracks are spreading across one lane of the road.',
+      latitude: 33.6798,
+      longitude: 73.0185,
+    ),
     RoadWorkItem(
-        id: 'RDR-2026-0146',
-        road: 'Service Road East',
-        area: 'I-8',
-        issue: 'Damaged manhole cover',
-        severity: 'High',
-        score: 73.8,
-        safetyRisk: 5,
-        reported: DateTime(2026, 12, 5),
-        status: 'Verified'),
+      id: 'RDR-2026-0146',
+      road: 'Service Road East',
+      area: 'I-8',
+      issue: 'Damaged manhole cover',
+      severity: 'High',
+      score: 73.8,
+      safetyRisk: 5,
+      reported: DateTime(2026, 12, 5),
+      category: 'Broken Edge',
+      description: 'The cover is broken and sits below the road surface.',
+      latitude: 33.6684,
+      longitude: 73.0748,
+      status: 'Verified',
+    ),
     RoadWorkItem(
-        id: 'RDR-2026-0142',
-        road: 'College Road',
-        area: 'F-7',
-        issue: 'Surface wear and loose gravel',
-        severity: 'Medium',
-        score: 52.4,
-        safetyRisk: 2,
-        reported: DateTime(2026, 12, 1),
-        status: 'Assigned',
-        team: 'Alpha Road Crew',
-        targetDate: DateTime(2026, 12, 12)),
+      id: 'RDR-2026-0142',
+      road: 'College Road',
+      area: 'F-7',
+      issue: 'Surface wear and loose gravel',
+      severity: 'Medium',
+      score: 52.4,
+      safetyRisk: 2,
+      reported: DateTime(2026, 12, 1),
+      category: 'Broken Edge',
+      description: 'Road edge crumbling beside the service lane turn.',
+      latitude: 33.7235,
+      longitude: 73.0598,
+      status: 'Assigned',
+      team: 'Alpha Road Crew',
+      targetDate: DateTime(2026, 12, 12),
+    ),
     RoadWorkItem(
-        id: 'RDR-2026-0138',
-        road: 'Murree Road',
-        area: 'Blue Area',
-        issue: 'Long road crack',
-        severity: 'High',
-        score: 72.1,
-        safetyRisk: 3,
-        reported: DateTime(2026, 11, 29),
-        status: 'In Progress',
-        team: 'Beta Asphalt Team',
-        targetDate: DateTime(2026, 12, 5)),
+      id: 'RDR-2026-0138',
+      road: 'Jinnah Avenue',
+      area: 'Blue Area',
+      issue: 'Standing rainwater blocking lane',
+      severity: 'High',
+      score: 72.1,
+      safetyRisk: 3,
+      reported: DateTime(2026, 11, 29),
+      category: 'Flooding',
+      description: 'Clogged storm drain causing water pooling along the curb.',
+      latitude: 33.7077,
+      longitude: 73.0501,
+      status: 'In Progress',
+      team: 'Beta Asphalt Team',
+      targetDate: DateTime(2026, 12, 5),
+    ),
     RoadWorkItem(
-        id: 'RDR-2026-0131',
-        road: 'Street 12',
-        area: 'I-8',
-        issue: 'Pothole at intersection',
-        severity: 'Medium',
-        score: 48.6,
-        safetyRisk: 3,
-        reported: DateTime(2026, 11, 24),
-        status: 'Completed',
-        team: 'Alpha Road Crew',
-        targetDate: DateTime(2026, 12, 2)),
+      id: 'RDR-2026-0131',
+      road: 'Street 12',
+      area: 'I-8',
+      issue: 'Pothole at intersection',
+      severity: 'Medium',
+      score: 48.6,
+      safetyRisk: 3,
+      reported: DateTime(2026, 11, 24),
+      category: 'Pothole',
+      description: 'Surface patched and compacted across the intersection.',
+      latitude: 33.6712,
+      longitude: 73.0785,
+      status: 'Completed',
+      team: 'Alpha Road Crew',
+      targetDate: DateTime(2026, 12, 2),
+    ),
     RoadWorkItem(
-        id: 'RDR-2026-0127',
-        road: 'Ataturk Avenue',
-        area: 'F-6',
-        issue: 'Uneven patch repair',
-        severity: 'Low',
-        score: 31.2,
-        safetyRisk: 1,
-        reported: DateTime(2026, 11, 21),
-        status: 'Verified'),
+      id: 'RDR-2026-0127',
+      road: 'Ataturk Avenue',
+      area: 'F-6',
+      issue: 'Faded pedestrian crossing sign',
+      severity: 'Low',
+      score: 31.2,
+      safetyRisk: 1,
+      reported: DateTime(2026, 11, 21),
+      category: 'Signage',
+      description: 'School zone warning sign is bent and barely visible.',
+      latitude: 33.7294,
+      longitude: 73.0752,
+      status: 'Verified',
+    ),
   ];
 
-  static const teams = [
-    'Alpha Road Crew',
-    'Beta Asphalt Team',
-    'Gamma Maintenance'
-  ];
+  static List<String> get activeTeamNames => RepairTeamRecord.records
+      .where((t) => t.isActive)
+      .map((t) => t.name)
+      .toList();
 }
 
 class AdminUserAccount {
@@ -155,6 +194,15 @@ class AdminUserAccount {
     'crew',
     'planner',
   ];
+
+  static String formatRole(String role) => switch (role) {
+        'citizen' => 'Citizen',
+        'admin' => 'Admin',
+        'supervisor' => 'Supervisor',
+        'crew' => 'Repair Team',
+        'planner' => 'Planner',
+        _ => role,
+      };
 
   static final List<AdminUserAccount> users = [
     AdminUserAccount(
@@ -238,22 +286,11 @@ class RepairTeamRecord {
   ];
 }
 
-Color workStatusColor(String status) => switch (status) {
-      'Pending Review' => const Color(0xFF756C5B),
-      'Verified' => const Color(0xFF655C8A),
-      'Assigned' => const Color(0xFF315F8C),
-      'In Progress' => const Color(0xFF315F8C),
-      'Completed' => const Color(0xFF36724A),
-      'Rejected' || 'Duplicate' => const Color(0xFF9B3E37),
-      _ => const Color(0xFF2B2B2B),
-    };
+Color workStatusColor(String status, {bool dark = false}) =>
+    AppTheme.statusColor(status, dark: dark);
 
-Color workSeverityColor(String severity) => switch (severity) {
-      'Critical' => const Color(0xFF9B3E37),
-      'High' => const Color(0xFFAD5E25),
-      'Medium' => const Color(0xFF756C2A),
-      _ => const Color(0xFF36724A),
-    };
+Color workSeverityColor(String severity, {bool dark = false}) =>
+    AppTheme.severityColor(severity, dark: dark);
 
 String shortDate(DateTime? date) {
   if (date == null) return 'Not set';

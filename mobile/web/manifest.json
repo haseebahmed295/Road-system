@@ -1,11 +1,11 @@
 {
-    "name": "rdrps_mobile",
-    "short_name": "rdrps_mobile",
+    "name": "RaastaCare",
+    "short_name": "RaastaCare",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F1EFE7",
+    "theme_color": "#2B2B2B",
+    "description": "Road Damage Reporting and Repair Prioritization System.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

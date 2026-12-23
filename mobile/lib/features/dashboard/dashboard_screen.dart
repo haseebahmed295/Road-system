@@ -4,16 +4,26 @@ import '../auth/auth_service.dart';
 import '../citizen/citizen_hub_screen.dart';
 import '../operations/operations_workspace.dart';
 
-typedef _RoleDef = ({String key, String name, String subtitle, IconData icon});
+typedef _RoleDef = ({
+  String key,
+  String name,
+  String shortLabel,
+  String subtitle,
+  IconData icon,
+});
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
     this.session,
+    this.themeMode = ThemeMode.light,
+    this.onToggleTheme,
     this.onSignOut,
   });
 
   final AuthSession? session;
+  final ThemeMode themeMode;
+  final VoidCallback? onToggleTheme;
   final VoidCallback? onSignOut;
 
   @override
@@ -27,30 +37,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
     (
       key: 'citizen',
       name: 'Citizen',
+      shortLabel: 'Citizen',
       subtitle: 'Report and follow road issues',
       icon: Icons.person_outline,
     ),
     (
       key: 'admin',
       name: 'Admin',
+      shortLabel: 'Admin',
       subtitle: 'Review and verify reports',
       icon: Icons.fact_check_outlined,
     ),
     (
       key: 'supervisor',
       name: 'Supervisor',
+      shortLabel: 'Dispatch',
       subtitle: 'Dispatch repair work',
       icon: Icons.assignment_ind_outlined,
     ),
     (
       key: 'crew',
       name: 'Repair Team',
+      shortLabel: 'Crew',
       subtitle: 'Track assigned field tasks',
       icon: Icons.construction_outlined,
     ),
     (
       key: 'planner',
       name: 'Planner',
+      shortLabel: 'Planner',
       subtitle: 'Explore area maintenance',
       icon: Icons.insights_outlined,
     ),
@@ -90,9 +105,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final role = roles[safeIndex];
     final compact = MediaQuery.sizeOf(context).width < 760;
     final showSwitcher = roles.length > 1;
+    final dark = widget.themeMode == ThemeMode.dark;
 
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: Row(
           children: [
             if (!compact && showSwitcher)
@@ -101,21 +118,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onDestinationSelected: (index) =>
                     setState(() => _selectedRole = index),
                 labelType: NavigationRailLabelType.all,
-                trailing: widget.onSignOut == null
-                    ? null
-                    : Expanded(
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: IconButton(
+                trailing: Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (widget.onToggleTheme != null)
+                            IconButton(
+                              tooltip: dark
+                                  ? 'Switch to light mode'
+                                  : 'Switch to dark mode',
+                              icon: Icon(
+                                dark
+                                    ? Icons.light_mode_outlined
+                                    : Icons.dark_mode_outlined,
+                              ),
+                              onPressed: widget.onToggleTheme,
+                            ),
+                          if (widget.onSignOut != null)
+                            IconButton(
                               tooltip: 'Sign out',
                               icon: const Icon(Icons.logout),
                               onPressed: widget.onSignOut,
                             ),
-                          ),
-                        ),
+                        ],
                       ),
+                    ),
+                  ),
+                ),
                 destinations: [
                   for (final item in roles)
                     NavigationRailDestination(
@@ -128,6 +161,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: role.key == 'citizen'
                   ? CitizenHubScreen(
+                      session: widget.session,
+                      themeMode: widget.themeMode,
+                      onToggleTheme: widget.onToggleTheme,
                       workspaceNames: showSwitcher
                           ? roles
                               .where((r) => r.key != 'citizen')
@@ -142,7 +178,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       },
                       onSignOut: widget.onSignOut,
                     )
-                  : OperationsWorkspace(role: role.name),
+                  : OperationsWorkspace(
+                      role: role.name,
+                      session: widget.session,
+                      themeMode: widget.themeMode,
+                      onToggleTheme: widget.onToggleTheme,
+                      onSignOut: widget.onSignOut,
+                    ),
             ),
           ],
         ),
@@ -156,7 +198,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 for (final item in roles)
                   NavigationDestination(
                     icon: Icon(item.icon),
-                    label: item.name,
+                    label: item.shortLabel,
+                    tooltip: item.name,
                   ),
               ],
             )
