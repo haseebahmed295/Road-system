@@ -11,6 +11,7 @@ class AuthSession {
     required this.fullName,
     required this.role,
     required this.accessToken,
+    this.teamName,
     this.isDemo = false,
   });
 
@@ -19,6 +20,7 @@ class AuthSession {
   final String fullName;
   final String role;
   final String accessToken;
+  final String? teamName;
   final bool isDemo;
 }
 
@@ -35,36 +37,69 @@ class AuthResult {
 class AuthService {
   static AuthSession? currentSession;
 
-  static const _localAccounts = <String, ({String password, String fullName, String role, String userId})>{
+  static const _localAccounts = <String,
+      ({
+        String password,
+        String fullName,
+        String role,
+        String userId,
+        String? teamName,
+      })>{
     'citizen@raastacare.pk': (
       password: 'citizen123',
       fullName: 'Haseeb Ahmad',
       role: 'citizen',
       userId: 'local-citizen-1',
+      teamName: null,
     ),
     'admin@raastacare.pk': (
       password: 'admin123',
       fullName: 'Ayesha Khan',
       role: 'admin',
       userId: 'local-admin-1',
+      teamName: null,
     ),
     'supervisor@raastacare.pk': (
       password: 'super123',
       fullName: 'Bilal Tariq',
       role: 'supervisor',
       userId: 'local-supervisor-1',
+      teamName: null,
     ),
     'crew@raastacare.pk': (
       password: 'crew123',
       fullName: 'Usman Ali',
       role: 'crew',
-      userId: 'local-crew-1',
+      userId: 'local-crew-alpha',
+      teamName: 'Alpha Road Crew',
+    ),
+    'alpha@raastacare.pk': (
+      password: 'alpha123',
+      fullName: 'Usman Ali',
+      role: 'crew',
+      userId: 'local-crew-alpha',
+      teamName: 'Alpha Road Crew',
+    ),
+    'beta@raastacare.pk': (
+      password: 'beta123',
+      fullName: 'Tariq Mehmood',
+      role: 'crew',
+      userId: 'local-crew-beta',
+      teamName: 'Beta Asphalt Team',
+    ),
+    'gamma@raastacare.pk': (
+      password: 'gamma123',
+      fullName: 'Kamran Shah',
+      role: 'crew',
+      userId: 'local-crew-gamma',
+      teamName: 'Gamma Maintenance',
     ),
     'planner@raastacare.pk': (
       password: 'planner123',
       fullName: 'Sana Malik',
       role: 'planner',
       userId: 'local-planner-1',
+      teamName: null,
     ),
   };
 
@@ -84,6 +119,7 @@ class AuthService {
         fullName: local.fullName,
         role: local.role,
         accessToken: 'local-session',
+        teamName: local.teamName,
         isDemo: false,
       );
       currentSession = session;

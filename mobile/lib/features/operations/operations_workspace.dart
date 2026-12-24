@@ -35,7 +35,7 @@ class OperationsWorkspace extends StatelessWidget {
     final body = switch (role) {
       'Admin' => const _AdminWorkspace(),
       'Supervisor' => const _SupervisorWorkspace(),
-      'Repair Team' => const _CrewWorkspace(),
+      'Repair Team' => _CrewWorkspace(lockedTeam: session?.teamName),
       _ => const _PlannerWorkspace(),
     };
 
@@ -1385,14 +1385,25 @@ class _AssignmentSummary extends StatelessWidget {
 }
 
 class _CrewWorkspace extends StatefulWidget {
-  const _CrewWorkspace();
+  const _CrewWorkspace({this.lockedTeam});
+
+  final String? lockedTeam;
 
   @override
   State<_CrewWorkspace> createState() => _CrewWorkspaceState();
 }
 
 class _CrewWorkspaceState extends State<_CrewWorkspace> {
-  String _activeTeam = RepairTeamRecord.records.first.name;
+  late String _activeTeam =
+      widget.lockedTeam ?? RepairTeamRecord.records.first.name;
+
+  @override
+  void didUpdateWidget(covariant _CrewWorkspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.lockedTeam != null && widget.lockedTeam != _activeTeam) {
+      _activeTeam = widget.lockedTeam!;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1400,7 +1411,9 @@ class _CrewWorkspaceState extends State<_CrewWorkspace> {
       listenable: raastaStore,
       builder: (context, _) {
         final teamNames = RepairTeamRecord.records.map((t) => t.name).toList();
-        if (!teamNames.contains(_activeTeam) && teamNames.isNotEmpty) {
+        if (widget.lockedTeam != null) {
+          _activeTeam = widget.lockedTeam!;
+        } else if (!teamNames.contains(_activeTeam) && teamNames.isNotEmpty) {
           _activeTeam = teamNames.first;
         }
 
@@ -1422,32 +1435,42 @@ class _CrewWorkspaceState extends State<_CrewWorkspace> {
         Card(
           margin: const EdgeInsets.only(bottom: 16),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
                 const Icon(Icons.groups_outlined, size: 20),
                 const SizedBox(width: 10),
                 const Text(
-                  'My team:',
+                  'Assigned team:',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: DropdownButton<String>(
-                    isExpanded: true,
-                    value: _activeTeam,
-                    underline: const SizedBox.shrink(),
-                    items: [
-                      for (final team in RepairTeamRecord.records)
-                        DropdownMenuItem(
-                          value: team.name,
-                          child: Text(team.name),
+                  child: widget.lockedTeam != null
+                      ? Text(
+                          _activeTeam,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        )
+                      : DropdownButton<String>(
+                          isExpanded: true,
+                          value: _activeTeam,
+                          underline: const SizedBox.shrink(),
+                          items: [
+                            for (final team in RepairTeamRecord.records)
+                              DropdownMenuItem(
+                                value: team.name,
+                                child: Text(team.name),
+                              ),
+                          ],
+                          onChanged: (next) {
+                            if (next != null) {
+                              setState(() => _activeTeam = next);
+                            }
+                          },
                         ),
-                    ],
-                    onChanged: (next) {
-                      if (next != null) setState(() => _activeTeam = next);
-                    },
-                  ),
                 ),
               ],
             ),
