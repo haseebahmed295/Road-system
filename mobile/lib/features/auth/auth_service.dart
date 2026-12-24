@@ -35,22 +35,63 @@ class AuthResult {
 class AuthService {
   static AuthSession? currentSession;
 
+  static const _localAccounts = <String, ({String password, String fullName, String role, String userId})>{
+    'citizen@raastacare.pk': (
+      password: 'citizen123',
+      fullName: 'Haseeb Ahmad',
+      role: 'citizen',
+      userId: 'local-citizen-1',
+    ),
+    'admin@raastacare.pk': (
+      password: 'admin123',
+      fullName: 'Ayesha Khan',
+      role: 'admin',
+      userId: 'local-admin-1',
+    ),
+    'supervisor@raastacare.pk': (
+      password: 'super123',
+      fullName: 'Bilal Tariq',
+      role: 'supervisor',
+      userId: 'local-supervisor-1',
+    ),
+    'crew@raastacare.pk': (
+      password: 'crew123',
+      fullName: 'Usman Ali',
+      role: 'crew',
+      userId: 'local-crew-1',
+    ),
+    'planner@raastacare.pk': (
+      password: 'planner123',
+      fullName: 'Sana Malik',
+      role: 'planner',
+      userId: 'local-planner-1',
+    ),
+  };
+
   static Future<AuthResult> signIn({
     required String email,
     required String password,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
-    if (normalizedEmail == 'demo@raastacare.pk' && password == 'demo1234') {
-      return AuthResult(
-        session: _buildLocalDemoSession(
-          email: 'demo@raastacare.pk',
-          fullName: 'Haseeb Ahmad',
-        ),
+    final local = _localAccounts[normalizedEmail];
+    if (local != null) {
+      if (password != local.password) {
+        return const AuthResult(error: 'Invalid email or password.');
+      }
+      final session = AuthSession(
+        userId: local.userId,
+        email: normalizedEmail,
+        fullName: local.fullName,
+        role: local.role,
+        accessToken: 'local-session',
+        isDemo: false,
       );
+      currentSession = session;
+      return AuthResult(session: session);
     }
 
     if (!RdrpsLiveService.hasSupabaseConfig) {
-      return AuthResult(session: _buildLocalDemoSession(email: email));
+      return const AuthResult(error: 'Invalid email or password.');
     }
 
     try {
@@ -101,7 +142,9 @@ class AuthService {
       currentSession = session;
       return AuthResult(session: session);
     } catch (_) {
-      return AuthResult(session: _buildLocalDemoSession(email: email));
+      return const AuthResult(
+        error: 'Could not reach authentication server. Check your connection.',
+      );
     }
   }
 
@@ -111,9 +154,16 @@ class AuthService {
     required String password,
   }) async {
     if (!RdrpsLiveService.hasSupabaseConfig) {
-      return AuthResult(
-        session: _buildLocalDemoSession(email: email, fullName: fullName),
+      final session = AuthSession(
+        userId: 'local-citizen-${DateTime.now().millisecondsSinceEpoch}',
+        email: email.trim().toLowerCase(),
+        fullName: fullName.trim().isEmpty ? 'Citizen User' : fullName.trim(),
+        role: 'citizen',
+        accessToken: 'local-session',
+        isDemo: false,
       );
+      currentSession = session;
+      return AuthResult(session: session);
     }
 
     try {
