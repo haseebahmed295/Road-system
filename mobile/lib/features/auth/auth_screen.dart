@@ -87,11 +87,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _continueDemo() {
-    final session = AuthService.enterDemoMode();
-    widget.onAuthenticated(session);
-  }
-
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
@@ -364,7 +359,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                                   onPressed: () {
                                                     setState(() {
                                                       _infoMessage =
-                                                          'Use Demo Mode below or contact your admin to reset password.';
+                                                          'Contact your administrator to reset your password.';
                                                     });
                                                   },
                                                   style: TextButton.styleFrom(
@@ -507,50 +502,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                                     ),
                                                   ),
                                           ),
-                                          const SizedBox(height: 18),
-                                          Row(
-                                            children: [
-                                              const Expanded(child: Divider()),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 12),
-                                                child: Text(
-                                                  'Or continue with',
-                                                  style: TextStyle(
-                                                    fontSize: 12.5,
-                                                    color: muted,
-                                                  ),
-                                                ),
-                                              ),
-                                              const Expanded(child: Divider()),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 14),
-                                          OutlinedButton.icon(
-                                            onPressed: _submitting
-                                                ? null
-                                                : _continueDemo,
-                                            style: OutlinedButton.styleFrom(
-                                              minimumSize:
-                                                  const Size.fromHeight(46),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(14),
-                                              ),
-                                            ),
-                                            icon: const Icon(
-                                              LucideIcons.sparkles,
-                                              size: 17,
-                                            ),
-                                            label: const Text(
-                                              'Continue in Demo Mode',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 20),
+                                          const SizedBox(height: 22),
                                           Row(
                                             mainAxisAlignment:
                                                 MainAxisAlignment.center,
