@@ -757,6 +757,11 @@ class _AdminReportCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
+              _DamagePhotoBanner(
+                label: 'Reported damage photo',
+                caption: '${item.category ?? 'Road damage'} • ${item.area}',
+              ),
+              const SizedBox(height: 12),
               Text(
                 'Reported ${shortDate(item.reported)} • Safety risk ${item.safetyRisk}/5 • ${item.score.toStringAsFixed(1)} priority',
                 style: Theme.of(context)
@@ -1257,6 +1262,11 @@ class _DispatchCard extends StatelessWidget {
                     .bodySmall
                     ?.copyWith(color: AppTheme.mutedText(context)),
               ),
+              const SizedBox(height: 10),
+              _DamagePhotoBanner(
+                label: 'Verified damage photo',
+                caption: '${item.category ?? 'Road damage'} • ${item.road}',
+              ),
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
@@ -1532,6 +1542,14 @@ class _CrewTaskCard extends StatelessWidget {
                 style: TextStyle(color: AppTheme.mutedText(context)),
               ),
               const SizedBox(height: 10),
+              _DamagePhotoBanner(
+                label: item.proofPhotoAttached
+                    ? 'Damage & completion proof attached'
+                    : 'Reported damage photo',
+                caption: '${item.category ?? 'Road damage'} • ${item.area}',
+                hasProof: item.proofPhotoAttached,
+              ),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 15,
                 runSpacing: 7,
@@ -1595,13 +1613,24 @@ class _CrewUpdateDialog extends StatefulWidget {
 }
 
 class _CrewUpdateDialogState extends State<_CrewUpdateDialog> {
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller =
       TextEditingController(text: widget.item.notes);
+  late final TextEditingController _materialsController =
+      TextEditingController(text: widget.item.materialsUsed);
+  late final TextEditingController _crewLeadController =
+      TextEditingController(text: widget.item.crewLead);
+  late final TextEditingController _durationController =
+      TextEditingController(text: widget.item.durationHours);
   late bool _proofAttached = widget.item.proofPhotoAttached;
+  String? _proofError;
 
   @override
   void dispose() {
     _controller.dispose();
+    _materialsController.dispose();
+    _crewLeadController.dispose();
+    _durationController.dispose();
     super.dispose();
   }
 
@@ -1610,35 +1639,107 @@ class _CrewUpdateDialogState extends State<_CrewUpdateDialog> {
     final completing = widget.item.status == 'In Progress';
     return AlertDialog(
       title: Text(completing ? 'Complete repair' : 'Start repair'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _controller,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Work notes',
-              hintText: 'Add a short field update',
-            ),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _controller,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: completing
+                      ? 'Repair summary & work done *'
+                      : 'Work notes',
+                  hintText: completing
+                      ? 'Describe the repair completed on site'
+                      : 'Add a short field update',
+                ),
+                validator: completing
+                    ? (v) => (v == null || v.trim().length < 10)
+                        ? 'Enter at least 10 characters of repair details'
+                        : null
+                    : null,
+              ),
+              if (completing) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _materialsController,
+                  decoration: const InputDecoration(
+                    labelText: 'Materials used *',
+                    hintText: 'e.g. Hot-mix asphalt, bitumen tack coat',
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Specify materials used'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _crewLeadController,
+                  decoration: const InputDecoration(
+                    labelText: 'Crew lead / inspector *',
+                    hintText: 'e.g. Usman Ali',
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Enter crew lead name'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _durationController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Time spent (hours) *',
+                    hintText: 'e.g. 2.5',
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Enter repair duration'
+                      : null,
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() {
+                    _proofAttached = !_proofAttached;
+                    if (_proofAttached) _proofError = null;
+                  }),
+                  icon: Icon(
+                    _proofAttached
+                        ? Icons.check_circle_outline
+                        : Icons.camera_alt_outlined,
+                  ),
+                  label: Text(
+                    _proofAttached
+                        ? 'After-repair proof photo attached (tap to remove)'
+                        : 'Attach after-repair photo *',
+                  ),
+                ),
+                if (_proofAttached) ...[
+                  const SizedBox(height: 8),
+                  const _DamagePhotoBanner(
+                    label: 'After-repair proof photo',
+                    caption: 'Ready to submit for completion',
+                    hasProof: true,
+                    height: 92,
+                  ),
+                ],
+                if (_proofError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _proofError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ],
           ),
-          if (completing) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => setState(() => _proofAttached = !_proofAttached),
-              icon: Icon(
-                _proofAttached
-                    ? Icons.check_circle_outline
-                    : Icons.camera_alt_outlined,
-              ),
-              label: Text(
-                _proofAttached
-                    ? 'Proof photo attached (tap to remove)'
-                    : 'Attach proof photo',
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
       actions: [
         TextButton(
@@ -1647,6 +1748,19 @@ class _CrewUpdateDialogState extends State<_CrewUpdateDialog> {
         ),
         FilledButton(
           onPressed: () {
+            if (completing) {
+              final valid = _formKey.currentState?.validate() ?? false;
+              if (!_proofAttached) {
+                setState(() {
+                  _proofError =
+                      'An after-repair proof photo is required to mark complete.';
+                });
+              }
+              if (!valid || !_proofAttached) return;
+              widget.item.materialsUsed = _materialsController.text.trim();
+              widget.item.crewLead = _crewLeadController.text.trim();
+              widget.item.durationHours = _durationController.text.trim();
+            }
             widget.item.status = completing ? 'Completed' : 'In Progress';
             widget.item.notes = _controller.text.trim();
             widget.item.proofPhotoAttached = _proofAttached;
@@ -1656,6 +1770,94 @@ class _CrewUpdateDialogState extends State<_CrewUpdateDialog> {
           child: Text(completing ? 'Complete task' : 'Start task'),
         ),
       ],
+    );
+  }
+}
+
+class _DamagePhotoBanner extends StatelessWidget {
+  const _DamagePhotoBanner({
+    required this.label,
+    required this.caption,
+    this.hasProof = false,
+    this.height = 112,
+  });
+
+  final String label;
+  final String caption;
+  final bool hasProof;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/branding/rdrps_hero.png',
+              fit: BoxFit.cover,
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.12),
+                    Colors.black.withValues(alpha: 0.68),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 8,
+              child: Row(
+                children: [
+                  Icon(
+                    hasProof
+                        ? Icons.verified_outlined
+                        : Icons.photo_camera_outlined,
+                    size: 16,
+                    color: AppTheme.lime,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

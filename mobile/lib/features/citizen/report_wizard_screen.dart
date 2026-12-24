@@ -27,6 +27,7 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
   bool _photoAdded = false;
   LatLng? _selectedLatLng;
   String? _pinError;
+  String? _photoError;
 
   LatLng get _focusCenter => _area != null
       ? (islamabadAreaCenters[_area] ?? kIslamabadCenter)
@@ -323,6 +324,18 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
             onCamera: () => _choosePhoto('Camera'),
             onGallery: () => _choosePhoto('Gallery'),
           ),
+          if (_photoError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _photoError!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
         ],
       );
 
@@ -414,6 +427,14 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
         });
       }
       if (!formValid || _selectedLatLng == null) return;
+    } else if (_step == 1) {
+      if (!_photoAdded) {
+        setState(() {
+          _photoError =
+              'At least one road damage photo is required to submit a report.';
+        });
+      }
+      if (!formValid || !_photoAdded) return;
     } else if (!formValid) {
       return;
     }
@@ -452,7 +473,10 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
               FilledButton.icon(
                 onPressed: () {
                   Navigator.pop(context);
-                  setState(() => _photoAdded = true);
+                  setState(() {
+                    _photoAdded = true;
+                    _photoError = null;
+                  });
                 },
                 icon: Icon(
                   source == 'Camera'
@@ -480,6 +504,14 @@ class _ReportWizardScreenState extends State<ReportWizardScreen> {
   }
 
   void _submit() {
+    if (!_photoAdded) {
+      setState(() {
+        _step = 1;
+        _photoError =
+            'At least one road damage photo is required to submit a report.';
+      });
+      return;
+    }
     final session = widget.session ?? AuthService.currentSession;
     final report = raastaStore.submitCitizenReport(
       area: _area!,

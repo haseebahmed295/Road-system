@@ -18,8 +18,11 @@ class RoadWorkItem {
         'Reported road surface damage causing traffic slowdown and hazard for commuters.',
     this.latitude,
     this.longitude,
-    this.photoPath,
+    this.photoPath = 'reported_damage_photo',
     this.proofPhotoAttached = false,
+    this.materialsUsed = '',
+    this.crewLead = '',
+    this.durationHours = '',
     this.confirmations = 1,
     this.status = 'Pending Review',
     this.team,
@@ -38,6 +41,9 @@ class RoadWorkItem {
   final double? longitude;
   final String? photoPath;
   bool proofPhotoAttached;
+  String materialsUsed;
+  String crewLead;
+  String durationHours;
   final int? confirmations;
   String severity;
   double score;
